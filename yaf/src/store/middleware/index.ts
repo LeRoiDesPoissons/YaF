@@ -1,0 +1,1 @@
+export { effectActionMiddleware } from './effect-action-middleware';

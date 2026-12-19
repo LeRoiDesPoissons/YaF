@@ -1,0 +1,19 @@
+.layout {
+  max-width: 600px;
+  margin: 2rem auto;
+  font-family: system-ui, sans-serif;
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #e5e7eb;
+    padding-bottom: 1rem;
+    margin-bottom: 1.5rem;
+
+    nav {
+      display: flex;
+      gap: 1rem;
+    }
+  }
+}

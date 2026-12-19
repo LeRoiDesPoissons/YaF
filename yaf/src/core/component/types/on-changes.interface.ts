@@ -1,0 +1,1 @@
+export interface OnChanges { onChanges(changes: Record<string, { prev: any; current: any }>): void; }

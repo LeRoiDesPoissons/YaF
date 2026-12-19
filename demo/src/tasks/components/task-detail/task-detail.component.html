@@ -1,0 +1,10 @@
+<div>
+  <router-link to="/">← Back to Tasks</router-link>
+  <p *if="loading">Fetching task #{{ id }}...</p>
+
+  <div *if="!loading && task">
+    <h2>Task #{{ task.id }}</h2>
+    <p><strong>Title:</strong> {{ task.title }}</p>
+    <p><strong>Status:</strong> {{ task.completed ? 'Completed' : 'In Progress' }}</p>
+  </div>
+</div>

@@ -1,0 +1,1 @@
+export type CacheKey = string | readonly (string | number | boolean | null | undefined)[];

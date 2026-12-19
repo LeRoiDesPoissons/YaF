@@ -1,0 +1,1 @@
+export type { TestingModuleConfig } from './testing-module-config.interface';

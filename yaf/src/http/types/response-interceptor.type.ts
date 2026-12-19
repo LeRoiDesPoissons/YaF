@@ -1,0 +1,1 @@
+export type ResponseInterceptor = (response: Response) => Response | Promise<Response>;

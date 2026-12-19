@@ -1,0 +1,1 @@
+export type RouteGuardResult = boolean | string | Promise<boolean | string>;

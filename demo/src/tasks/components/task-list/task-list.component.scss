@@ -1,0 +1,19 @@
+.panel {
+  .add-row, .filters {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  .filters button.active {
+    background: #2563eb;
+    color: white;
+    border-color: #2563eb;
+  }
+  .list {
+    list-style: none;
+    padding: 0;
+  }
+  .error {
+    color: #dc2626;
+  }
+}
