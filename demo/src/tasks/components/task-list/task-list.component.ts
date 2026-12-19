@@ -1,5 +1,7 @@
 import { Component, OnInit, Watch } from 'yaf/core';
-import { TasksStore, TaskFilter } from '../../task.store';
+import { FormGroup, FormControl, Validators } from 'yaf/forms';
+import { TaskFilter, TasksStore } from '../../task.store';
+
 
 @Component({
   selector: 'task-list-page',
@@ -7,7 +9,10 @@ import { TasksStore, TaskFilter } from '../../task.store';
   styleUrl: './task-list.component.scss'
 })
 export class TaskListComponent implements OnInit {
-  draft = '';
+  taskForm = new FormGroup({
+    title: new FormControl('', [Validators.required, Validators.minLength(3)])
+  });
+
   selectedFilter: TaskFilter = 'all';
 
   constructor(private store: TasksStore) {}
@@ -19,7 +24,6 @@ export class TaskListComponent implements OnInit {
     }
   }
 
-  // Watcher automatically fetches filtered list whenever `selectedFilter` changes
   @Watch('selectedFilter')
   onFilterChanged(nextFilter: TaskFilter) {
     this.store.dispatch(this.store.loadTasks(nextFilter));
@@ -34,9 +38,11 @@ export class TaskListComponent implements OnInit {
   }
 
   async submitTask() {
-    if (!this.draft.trim()) return;
-    await this.store.dispatch(this.store.addTask(this.draft.trim()));
-    this.draft = '';
+    this.taskForm.markAllAsTouched();
+    if (this.taskForm.invalid) return;
+
+    await this.store.dispatch(this.store.addTask(this.taskForm.value.title.trim()));
+    this.taskForm.reset({ title: '' });
   }
 
   handleToggle(event: CustomEvent<number>) {

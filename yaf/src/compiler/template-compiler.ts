@@ -152,14 +152,8 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
         const styleProp = attr.slice(7, -1);
         const styleExpr = compileExpression(val, localVars);
         uOut.push(`${elRef}.style['${styleProp}'] = ${styleExpr};`);
-      } else if (attr.startsWith('[') && attr.endsWith(']')) {
-        // Property binding: [to]="'/todos/' + item.id"
-        const propName = attr.slice(1, -1);
-        const propExpr = compileExpression(val, localVars);
-        uOut.push(`${elRef}['${propName}'] = ${propExpr};`);
       } else if (attr === '[formControl]') {
         const ctrlExpr = compileExpression(val, localVars);
-        // 1. Sync FormControl -> DOM element
         uOut.push(`
           if (${ctrlExpr}) {
             const prop = ${elRef}.type === 'checkbox' ? 'checked' : 'value';
@@ -168,12 +162,11 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
             }
           }
         `);
-        // 2. Sync DOM input/blur -> FormControl & trigger component re-render
         mOut.push(`
-          ${elRef}.addEventListener('input', ($event) => {
+          ${elRef}.addEventListener('input', () => {
             const ctrl = ${ctrlExpr};
             if (!ctrl) return;
-            const nextVal = $event.target.type === 'checkbox' ? $event.target.checked : $event.target.value;
+            const nextVal = ${elRef}.type === 'checkbox' ? ${elRef}.checked : ${elRef}.value;
             ctrl.setValue(nextVal);
             this.__triggerUpdate();
           });
@@ -185,7 +178,12 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
             }
           });
         `);
-        } else {
+      } else if (attr.startsWith('[') && attr.endsWith(']')) {
+        // Property binding: [to]="'/todos/' + item.id"
+        const propName = attr.slice(1, -1);
+        const propExpr = compileExpression(val, localVars);
+        uOut.push(`${elRef}['${propName}'] = ${propExpr};`);
+      } else {
         mOut.push(`${elRef}.setAttribute('${attr}', ${JSON.stringify(val)});`);
       }
     }

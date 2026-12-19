@@ -1,25 +1,37 @@
-<section class="panel">
-  <div class="add-row">
-    <input [(value)]="draft" placeholder="What needs to be done?" />
-    <button @click="submitTask">Add Task</button>
-  </div>
+<ui-card>
+  <span slot="header">My Tasks ({{ state.items.length }})</span>
 
-  <div class="filters">
-    <button [class.active]="selectedFilter === 'all'" @click="setFilter('all')">All</button>
-    <button [class.active]="selectedFilter === 'active'" @click="setFilter('active')">Active</button>
-    <button [class.active]="selectedFilter === 'completed'" @click="setFilter('completed')">Completed</button>
-  </div>
+  <section class="panel">
+    <div class="add-row">
+      <input
+        [formControl]="taskForm.controls.title"
+        placeholder="What needs to be done? (min 3 chars)" />
+      <button @click="submitTask" [disabled]="taskForm.invalid">Add Task</button>
+    </div>
 
-  <p *if="state.loading">Loading tasks...</p>
-  <p *if="state.error" class="error">{{ state.error }}</p>
-  <p *if="!state.loading && state.items.length === 0">No tasks found.</p>
+    <p
+      *if="taskForm.controls.title.touched && taskForm.controls.title.invalid"
+      class="error">
+      Please enter at least 3 characters.
+    </p>
 
-  <ul class="list">
-    <task-card
-      *for="item of state.items; trackBy: item.id"
-      [task]="item"
-      @toggle="handleToggle($event)"
-      @remove="handleRemove($event)">
-    </task-card>
-  </ul>
-</section>
+    <div class="filters">
+      <button [class.active]="selectedFilter === 'all'" @click="setFilter('all')">All</button>
+      <button [class.active]="selectedFilter === 'active'" @click="setFilter('active')">Active</button>
+      <button [class.active]="selectedFilter === 'completed'" @click="setFilter('completed')">Completed</button>
+    </div>
+
+    <p *if="state.loading">Loading tasks...</p>
+    <p *if="state.error" class="error">{{ state.error }}</p>
+    <p *if="!state.loading && state.items.length === 0">No tasks found.</p>
+
+    <ul class="list">
+      <task-card
+        *for="item of state.items; trackBy: item.id"
+        [task]="item"
+        @toggle="handleToggle($event)"
+        @remove="handleRemove($event)">
+      </task-card>
+    </ul>
+  </section>
+</ui-card>

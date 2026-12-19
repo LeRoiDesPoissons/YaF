@@ -1,6 +1,28 @@
-## 1. Configure tsconfig.json
+## Quick start
+### Quick Start with the CLI
 
-Enable experimental decorators and disable useDefineForClassFields so class properties work cleanly with @Input() and @Output() accessors:
+Scaffold a new YAF project in seconds:
+```bash
+npx yaf new my-app
+cd my-app
+npm install
+npm run dev
+```
+
+#### Generating Schematics (yaf g)
+
+Generate components, services, feature modules, or Redux stores from your project root—YAF automatically imports and registers them into your nearest *.module.ts:
+```bash
+yaf g component shared/modal       # Creates .ts, .html, .scss & adds to declarations
+yaf g service core/auth            # Creates @Injectable() service & adds to providers
+yaf g store tasks/tasks            # Creates Redux Store & adds to providers
+yaf g module admin                 # Creates a feature @Module() with forChild()
+```
+
+### Manual Installation & Setup
+
+#### 1. Configure tsconfig.json
+
 ```json
 {
   "compilerOptions": {
@@ -16,17 +38,28 @@ Enable experimental decorators and disable useDefineForClassFields so class prop
 }
 ```
 
-## 2. Configure vite.config.ts
+#### 2. Configure vite.config.ts (with Dev Proxy)
 
-Add YafPLugin() to your Vite configuration:
 ```typescript
 import { defineConfig } from 'vite';
-import { YafPLugin } from 'yaf/vite';
+import { YafPlugin } from 'yaf/vite';
 
 export default defineConfig({
-  plugins: [YafPLugin()],
+  plugins: [YafPlugin()],
   optimizeDeps: {
     exclude: ['yaf']
+  },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://your-api-domain.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
+      }
+    }
+  },
+  test: {
+    environment: 'happy-dom'
   }
 });
 ```

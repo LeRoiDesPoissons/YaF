@@ -4,14 +4,19 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "yaf": "file:../yaf"
   },
   "devDependencies": {
+    "happy-dom": "^21.0.4",
     "sass": "^1.72.0",
     "typescript": "^5.4.0",
-    "vite": "^5.2.0"
-  }
+    "vite": "^6.0.0",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "yarn@1.22.22"
 }

@@ -3,9 +3,10 @@ import { TaskApiService } from './core/api.service';
 import { AppComponent } from './app.component';
 import { TasksModule } from './tasks/tasks.module';
 import { TaskListComponent } from './tasks/components';
+import { UiCardComponent } from './shared/ui-card/ui-card.component';
 
 @Module({
-  declarations: [AppComponent],
+  declarations: [AppComponent, UiCardComponent],
   imports: [TasksModule.forChild('/tasks')],
   providers: [TaskApiService],
   routes: [

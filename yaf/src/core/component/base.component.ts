@@ -17,7 +17,9 @@ function createReactive<T extends object>(
         !(val instanceof EventEmitter) &&
         !(val instanceof Node) &&
         !(val instanceof Map) &&
-        !(val instanceof Set)
+        !(val instanceof Set) &&
+        !('_validators' in val) &&
+        !('controls' in val)
       ) {
         return createReactive(val, onMutate);
       }
@@ -49,7 +51,7 @@ export abstract class BaseComponent extends HTMLElement {
     super();
     this.__root = this.attachShadow({ mode: 'open' });
     this.__triggerUpdate = () => scheduleUpdate(() => this.__runUpdateCycle());
-    
+
     this.__proxy = createReactive(this, this.__triggerUpdate, (prop, newVal, oldVal) => {
       const watchers: Map<string, string[]> | undefined = (this as any).__watchers;
       const handlers = watchers?.get(prop);
