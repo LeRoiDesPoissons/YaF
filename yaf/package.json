@@ -5,6 +5,9 @@
   "bin": {
     "yaf": "./dist/cli/index.js"
   },
+  "files": [
+    "dist"
+  ],
   "exports": {
     "./core": {
       "types": "./dist/core/index.d.ts",
@@ -38,7 +41,8 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepack": "yarn build"
   },
   "peerDependencies": {
     "typescript": "^5.0.0",

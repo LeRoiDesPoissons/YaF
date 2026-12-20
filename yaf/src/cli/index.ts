@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import { runCheck } from './run-check';
@@ -43,10 +44,14 @@ Flags:
   }
 }
 
-const isDirectRun =
-  typeof process !== 'undefined' &&
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+const isDirectRun = (() => {
+  if (typeof process === 'undefined' || !process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+  }
+})();
 
 if (isDirectRun) {
   runCli();
