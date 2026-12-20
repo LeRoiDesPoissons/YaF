@@ -1,8 +1,9 @@
 import { ModuleConstructor, ModuleWithProviders, registerModule } from "../core/module";
+import { ref } from "../core/reactivity";
 import { ComponentConstructor, Constructor } from "../core/types";
 import { RouterLink } from "./router-link";
 import { RouterOutlet } from "./router-outlet";
-import type { MatchedRouteLevel, Route, RouteListener, RouteSnapshot } from "./types";
+import type { MatchedRouteLevel, NavigateOptions, QueryParams, Route, RouteListener, RouteSnapshot } from "./types";
 
 const PROTECTED_ELEMENT_PROPS = new Set([
   'style', 'className', 'innerHTML', 'outerHTML', 'tagName', 'slot', 'hidden', 'dir', 'lang', 'title'
@@ -20,14 +21,23 @@ export class RouterService {
   private activeChain: MatchedRouteLevel[] = [];
   private isStarted = false;
   private navigationId = 0;
-  public current: RouteSnapshot = { path: '/', params: {}, query: {}, data: {} };
+  private currentRef = ref<RouteSnapshot>({ path: '/', params: {}, query: {}, data: {} });
+
+  /** Reactive snapshot of the current route (`path`, `params`, `query`, `data`). */
+  public get current(): RouteSnapshot {
+    return this.currentRef();
+  }
+
+  public set current(next: RouteSnapshot) {
+    this.currentRef.set(next);
+  }
 
   /** Clears all registered routes and resets active navigation state (used by `TestHarness.reset()`). */
   public reset(): void {
     this.routes = [];
     this.activeChain = [];
     this.navigationId = 0;
-    this.current = { path: '/', params: {}, query: {}, data: {} };
+    this.currentRef.set({ path: '/', params: {}, query: {}, data: {} });
   }
 
   /** Subscribes to route snapshot changes; immediately invokes `listener` with the current snapshot. */
@@ -109,16 +119,59 @@ export class RouterService {
     return true;
   }
 
-  /** Navigates to `to`, running `canDeactivate`, `canActivate`, and `resolve` before updating browser history. */
-  public async navigate(to: string, replace = false) {
-    if (to === window.location.pathname + window.location.search) return;
+  /** Builds a relative URL string by applying optional `query` parameters (with optional merge against current URL). */
+  public buildUrl(to: string, query?: QueryParams, mergeQuery = false): string {
+    const baseOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+    const url = new URL(to, baseOrigin);
+
+    if (mergeQuery && typeof window !== 'undefined') {
+      const existing = new URLSearchParams(window.location.search);
+      existing.forEach((value, key) => {
+        if (!url.searchParams.has(key)) {
+          url.searchParams.set(key, value);
+        }
+      });
+    }
+
+    if (query) {
+      for (const [key, val] of Object.entries(query)) {
+        if (val === null || val === undefined) {
+          url.searchParams.delete(key);
+        } else {
+          url.searchParams.set(key, String(val));
+        }
+      }
+    }
+
+    return `${url.pathname}${url.search}${url.hash}`;
+  }
+
+  /**
+   * Navigates to `to`, running `canDeactivate`, `canActivate`, and `resolve` before updating browser history.
+   *
+   * @param to Target path (may include inline query string).
+   * @param optionsOrReplace Either a `replace` boolean or {@link NavigateOptions} with `query`, `replace`, and `mergeQuery`.
+   * @example
+   * ```ts
+   * Router.navigate('/tasks', { query: { filter: 'active', page: 2 } });
+   * ```
+   */
+  public async navigate(to: string, optionsOrReplace: boolean | NavigateOptions = false) {
+    const options: NavigateOptions =
+      typeof optionsOrReplace === 'boolean' ? { replace: optionsOrReplace } : optionsOrReplace;
+    const targetUrl =
+      options.query || options.mergeQuery
+        ? this.buildUrl(to, options.query, options.mergeQuery)
+        : to;
+
+    if (targetUrl === window.location.pathname + window.location.search) return;
 
     const canLeave = await this.runDeactivateGuards();
     if (!canLeave) return;
 
     await this.resolveLocation({
-      targetUrl: to,
-      historyMode: replace ? 'replace' : 'push',
+      targetUrl,
+      historyMode: options.replace ? 'replace' : 'push',
       scrollToTop: true
     });
   }

@@ -1,3 +1,4 @@
+import { CurrentNavigation } from "./current-navigation";
 import { RouterLink } from "./router-link";
 import { RouterOutlet } from "./router-outlet";
 import { Router } from './router';
@@ -9,6 +10,7 @@ if (typeof customElements !== 'undefined') {
 }
 
 export {
+  CurrentNavigation,
   Router,
   RouterLink,
   RouterOutlet

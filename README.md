@@ -64,10 +64,11 @@ Sub-package	Purpose
   - Lifecycle interfaces (`OnMount`, `OnChanges`, `OnUnmount`)
   - Native `<slot>` content projection
 #### yaf/router
-  - `Router`, `<router-outlet>`, `<router-link>`
+  - `Router`, `CurrentNavigation`, `<router-outlet>`, `<router-link>`
+  - Query parameters on `Router.navigate()` & `<router-link [query]>` with `mergeQuery` support
   - Nested child routes, dynamic `:params`, `redirectTo`, `title`, scroll restoration
   - `canActivate` & `canDeactivate` route guards, `resolve` data resolvers
-  - `Router.subscribe()` reactive route snapshots
+  - Reactive `CurrentNavigation` (`nav.query`, `nav.params`, `nav.data`) & `Router.subscribe()`
   - Lazy loading (`loadModule`, `loadComponent`)
 #### yaf/store
   - Redux-style `Store`, `createStore`, `effectActionMiddleware`, `createEffectAction`
@@ -140,7 +141,7 @@ export class AppModule {}
 
 ### 3. Routing (yaf/router)
 
-Supports nested outlets, dynamic `:params`, `redirectTo`, `title`, `canActivate`, `canDeactivate`, `resolve`, scroll restoration, `Router.subscribe()`, and feature module sub-routes via `forChild('/prefix')`:
+Supports nested outlets, dynamic `:params`, query parameters (`Router.navigate(to, { query, mergeQuery, replace })` and `<router-link [query]>`), `redirectTo`, `title`, `canActivate`, `canDeactivate`, `resolve`, scroll restoration, `CurrentNavigation`, `Router.subscribe()`, and feature module sub-routes via `forChild('/prefix')`:
 ```typescript
 const routes = [
   { path: '', redirectTo: '/', pathMatch: 'full' },
@@ -152,6 +153,27 @@ const routes = [
     resolve: { task: (to) => api.getTask(to.params.id) }
   }
 ];
+
+// Programmatic navigation with query params
+Router.navigate('/tasks', { query: { filter: 'active', page: 2 } });
+Router.navigate('/tasks', { query: { page: 3 }, mergeQuery: true });
+```
+
+```html
+<!-- Declarative navigation with query params -->
+<router-link to="/tasks" [query]="{ filter: 'active' }">Active Tasks</router-link>
+```
+
+Inject `CurrentNavigation` in any component to read `params`, `query`, and `data` reactively without `@Prop()`:
+```typescript
+@Component({ selector: 'tasks-page', templateUrl: './tasks.component.html' })
+export class TasksComponent {
+  constructor(public nav: CurrentNavigation) {}
+
+  get filter() {
+    return this.nav.getQuery('filter') ?? 'all';
+  }
+}
 ```
 
 ### 4. Global Redux Store (yaf/store)
