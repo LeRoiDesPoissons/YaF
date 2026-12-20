@@ -1,8 +1,8 @@
-import { EventEmitter } from "./helpers/event-emitter";
+import { Emitter } from "./helpers/emitter";
 import { hmrRegistry } from "./hmr";
 import { reactiveContext } from "../reactivity/reactive-context";
 import { scheduleUpdate } from "./scheduler";
-import { KeyedPoolEntry, OnInit, OnDestroy, OnChanges, SimpleChange } from "./types";
+import { KeyedPoolEntry, OnMount, OnUnmount, OnChanges, SimpleChange } from "./types";
 
 interface ComponentInternal extends BaseComponent {
   __watchers?: Map<string, string[]>;
@@ -14,7 +14,7 @@ interface ComponentInternal extends BaseComponent {
 
 function isNonReactiveObject(val: object): boolean {
   return (
-    val instanceof EventEmitter ||
+    val instanceof Emitter ||
     val instanceof Node ||
     val instanceof Map ||
     val instanceof Set ||
@@ -41,9 +41,29 @@ function createReactive<T extends object>(
   if (existing) return existing as T;
 
   const isHostElement = target instanceof HTMLElement;
+  const propSubscribers = new Map<PropertyKey, Set<() => void>>();
+
+  const track = (prop: PropertyKey) => {
+    const active = reactiveContext.current;
+    if (!active) return;
+    let subs = propSubscribers.get(prop);
+    if (!subs) {
+      subs = new Set();
+      propSubscribers.set(prop, subs);
+    }
+    subs.add(active);
+  };
+
+  const trigger = (prop: PropertyKey) => {
+    const subs = propSubscribers.get(prop);
+    if (subs) {
+      Array.from(subs).forEach(fn => fn());
+    }
+  };
 
   const proxy = new Proxy(target, {
     get(obj, prop, receiver) {
+      track(prop);
       const val = Reflect.get(obj, prop, isHostElement ? obj : receiver);
       if (typeof val === 'object' && val !== null && !isNonReactiveObject(val)) {
         return createReactive(val, onMutate, undefined, cache);
@@ -57,6 +77,7 @@ function createReactive<T extends object>(
         if (onPropChange && typeof prop === 'string') {
           onPropChange(prop, value, oldVal);
         }
+        trigger(prop);
         onMutate();
       }
       return result;
@@ -69,6 +90,7 @@ function createReactive<T extends object>(
         if (onPropChange && typeof prop === 'string') {
           onPropChange(prop, undefined, oldVal);
         }
+        trigger(prop);
         onMutate();
       }
       return result;
@@ -113,7 +135,7 @@ export abstract class BaseComponent extends HTMLElement {
     const internal = this as unknown as ComponentInternal;
     const outputs: string[] = internal.__outputs || [];
     outputs.forEach(prop => {
-      internal[prop] = new EventEmitter(this, prop);
+      internal[prop] = new Emitter(this, prop);
     });
   }
 
@@ -148,7 +170,7 @@ export abstract class BaseComponent extends HTMLElement {
 
     if (!this.__isInitialized) {
       this.__isInitialized = true;
-      (this.__proxy as Partial<OnInit>).onInit?.();
+      (this.__proxy as Partial<OnMount>).onMount?.();
     }
 
     const hostListeners = (this as unknown as ComponentInternal).__hostListeners;
@@ -174,7 +196,7 @@ export abstract class BaseComponent extends HTMLElement {
     hmrRegistry.get(this.tagName.toLowerCase())?.delete(this);
     const cleanups = this.__cleanups.splice(0);
     cleanups.forEach(fn => fn());
-    (this.__proxy as Partial<OnDestroy>).onDestroy?.();
+    (this.__proxy as Partial<OnUnmount>).onUnmount?.();
   }
 
   public __runUpdateCycle() {
