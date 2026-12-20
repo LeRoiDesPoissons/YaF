@@ -81,6 +81,9 @@ function findNextTagStart(src: string, start: number): number {
   return len;
 }
 
+/**
+ * Parses a YAF component HTML template into a lightweight AST with 1-based line and column locations.
+ */
 export function parseTemplateHTML(html: string): ParsedNode[] {
   const cleaned = html.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '));
   const lineOffsets = buildLineOffsets(cleaned);

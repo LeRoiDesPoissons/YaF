@@ -99,6 +99,10 @@ function splitPipeArgs(segment: string): string[] {
   return parts;
 }
 
+/**
+ * Compiles a template expression (including pipe syntax `a | pipe:arg`) into JavaScript referencing `ctx.*`
+ * while preserving local loop variables, `$event`, arrow parameters, and built-in globals.
+ */
 export function compileExpression(expr: string, localVars: string[] = []): string {
   const trimmed = expr.trim();
   if (!trimmed) return '';

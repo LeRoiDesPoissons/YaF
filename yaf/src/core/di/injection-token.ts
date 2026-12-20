@@ -1,3 +1,8 @@
+/**
+ * Typed key for registering and resolving non-class values in a {@link DIContainer}.
+ *
+ * @typeParam T Type of the value associated with this token.
+ */
 export class InjectionToken<T> {
   public readonly __type?: T;
 

@@ -55,6 +55,9 @@ const builtinPipes = new Map<string, PipeTransform>([
   ]
 ]);
 
+/**
+ * Global registry of built-in (`uppercase`, `lowercase`, `json`, `currency`, `date`) and custom `@Pipe()` transforms.
+ */
 export const pipeRegistry = {
   register(name: string, pipe: PipeTransform): void {
     builtinPipes.set(name, pipe);

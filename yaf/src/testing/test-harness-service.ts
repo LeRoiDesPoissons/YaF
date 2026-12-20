@@ -4,9 +4,13 @@ import { ComponentFixture } from "./helpers";
 import { TestingModuleConfig } from "./types";
 import { ComponentConstructor, Constructor } from "../core/types";
 
+/**
+ * Component testing harness for configuring isolated modules, mocking DI providers, and mounting components in Vitest.
+ */
 export class TestHarnessService {
   private fixtures: ComponentFixture<unknown>[] = [];
 
+  /** Resets previous test state and registers declarations, imports, and provider overrides for a test. */
   configureTestingModule(config: TestingModuleConfig) {
     this.reset();
 
@@ -29,6 +33,7 @@ export class TestHarnessService {
     registerModule(DynamicTestModule);
   }
 
+  /** Mounts a `@Component()` class into the document body and returns its {@link ComponentFixture}. */
   createComponent<T>(componentClass: Constructor<T>): ComponentFixture<T> {
     const selector = (componentClass as ComponentConstructor<T>).__selector;
     if (!selector) {
@@ -41,6 +46,7 @@ export class TestHarnessService {
     return fixture;
   }
 
+  /** Destroys mounted fixtures and clears `Injector`, registered modules, and `Router` state. */
   reset() {
     this.fixtures.forEach(f => f.destroy());
     this.fixtures = [];

@@ -1,5 +1,9 @@
 import { Dispatch, EffectAction } from "../types";
 
+/**
+ * Creates an async action creator that automatically dispatches `<prefix>/pending`,
+ * `<prefix>/fulfilled`, and `<prefix>/rejected` lifecycle actions.
+ */
 export function createEffectAction<Arg, Returned, S = unknown>(
   typePrefix: string,
   payloadCreator: (arg: Arg, api: { getState: () => S; dispatch: Dispatch<S> }) => Promise<Returned>

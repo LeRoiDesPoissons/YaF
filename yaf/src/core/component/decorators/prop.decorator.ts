@@ -3,6 +3,15 @@ interface PropHost {
   __recordInputChange?: (prop: string, prev: unknown, current: unknown) => void;
 }
 
+/**
+ * Marks a component property as an external input binding (`[prop]="expr"`).
+ * Changes trigger `onChanges()`, matching `@Observe()` watchers, and a batched DOM update.
+ *
+ * @example
+ * ```ts
+ * @Prop() task!: Task;
+ * ```
+ */
 export function Prop() {
   return function (target: object, propertyKey: string) {
     const privateKey = Symbol(propertyKey);

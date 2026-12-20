@@ -2,6 +2,9 @@ import { Constructor, InjectableConstructor } from "../types";
 import { InjectionToken } from "./injection-token";
 import { Provider, ProviderToken } from "./types";
 
+/**
+ * Hierarchical dependency injection container supporting class, value, and factory providers.
+ */
 export class DIContainer {
   private instances = new Map<ProviderToken, unknown>();
   private providers = new Map<ProviderToken, Provider>();
@@ -9,6 +12,7 @@ export class DIContainer {
 
   constructor(private readonly parent?: DIContainer) {}
 
+  /** Registers a provider (`Constructor`, `useValue`, `useClass`, or `useFactory`) in this container. */
   public registerProvider(provider: Provider): void {
     if (typeof provider === 'function') {
       this.providers.set(provider, provider);
@@ -23,12 +27,14 @@ export class DIContainer {
     }
   }
 
+  /** Creates a child container that inherits providers from this container and can override them locally. */
   public createChild(providers: Provider[] = []): DIContainer {
     const child = new DIContainer(this);
     providers.forEach(p => child.registerProvider(p));
     return child;
   }
 
+  /** Resolves and caches an instance for the given class or {@link InjectionToken}. */
   public resolve<T>(token: ProviderToken<T>): T {
     if (this.instances.has(token)) {
       return this.instances.get(token) as T;
@@ -78,10 +84,12 @@ export class DIContainer {
     return new ctor(...(resolvedDeps as never[]));
   }
 
+  /** Directly overrides the cached instance for `token` (commonly used in tests). */
   public override<T>(token: ProviderToken<T>, value: T): void {
     this.instances.set(token, value);
   }
 
+  /** Clears all registered providers and cached instances from this container. */
   public clear(): void {
     this.instances.clear();
     this.providers.clear();

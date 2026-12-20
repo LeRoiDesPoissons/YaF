@@ -20,6 +20,10 @@ function extractStringValue(node: t.Node): string | null {
   return null;
 }
 
+/**
+ * Transforms `@Component()` and `@Injectable()` TypeScript classes via Babel, extracting metadata
+ * and injecting `static __inject` and constructor DI resolution statements.
+ */
 export function transformComponentClass(sourceCode: string, filename = 'component.ts'): TransformResult {
   const ast = parser.parse(sourceCode, {
     sourceType: 'module',

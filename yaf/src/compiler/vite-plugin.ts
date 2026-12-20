@@ -8,6 +8,12 @@ import { validateTemplateTags } from './tag-validator';
 import { scanProjectRegistry } from './scan-project-registry';
 import { ProjectRegistry, YafPluginOptions, YafVitePlugin } from './types';
 
+/**
+ * Vite plugin that compiles YAF `@Component()` templates and styles into direct Shadow DOM instructions,
+ * injects `@Injectable()` constructor metadata, validates custom element tags, and enables HMR.
+ *
+ * @param options Plugin options (e.g. `{ typecheck: false }` to disable `ts-morph` template typechecking).
+ */
 export function YafPlugin(options: YafPluginOptions = {}): YafVitePlugin {
   const enableTypecheck = options.typecheck ?? true;
   let cachedRegistry: ProjectRegistry | null = null;

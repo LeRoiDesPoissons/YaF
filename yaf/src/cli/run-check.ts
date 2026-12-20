@@ -7,6 +7,11 @@ import {
   validateTemplateTags
 } from '../compiler';
 
+/**
+ * Scans `src/` for all `@Component()` classes, validating custom element tags and typechecking their templates.
+ *
+ * @returns `true` if all templates pass without errors.
+ */
 export function runCheck(rootDir = process.cwd()): boolean {
   const srcRoot = path.resolve(rootDir, 'src');
   if (!fs.existsSync(srcRoot)) {

@@ -1,5 +1,8 @@
 import { ValidatorFn, ValidationErrors } from "./types";
 
+/**
+ * Reactive form control holding a typed value, synchronous validators, and `dirty`/`touched`/`errors` state.
+ */
 export class FormField<T = unknown> {
   private _value: T;
   private readonly _initialValue: T;
@@ -33,6 +36,7 @@ export class FormField<T = unknown> {
     return this.errors !== null;
   }
 
+  /** Updates the field value, marks it dirty, re-runs validators, and notifies listeners. */
   public setValue(next: T, emitEvent = true) {
     if (!Object.is(this._value, next)) {
       this._value = next;
@@ -44,6 +48,7 @@ export class FormField<T = unknown> {
     }
   }
 
+  /** Marks the field as touched and notifies listeners so validation errors can render. */
   public markAsTouched() {
     if (!this.touched) {
       this.touched = true;
@@ -51,6 +56,7 @@ export class FormField<T = unknown> {
     }
   }
 
+  /** Resets the field to `value` (or its initial value), clears `dirty`/`touched`, and re-validates. */
   public reset(value: T = this._initialValue) {
     this._value = value;
     this.dirty = false;

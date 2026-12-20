@@ -1,6 +1,15 @@
 import { cleanupSubscriber, reactiveContext, Subscriber, trackSubscriber } from "./reactive-context";
 import { ReadonlyRef } from "./types";
 
+/**
+ * Creates a lazily evaluated, memoized reactive value derived from other `ref()` or `derived()` values.
+ *
+ * @param compute Pure computation function whose reactive reads are tracked automatically.
+ * @example
+ * ```ts
+ * const doubled = derived(() => count() * 2);
+ * ```
+ */
 export function derived<T>(compute: () => T): ReadonlyRef<T> {
   let cachedValue: T;
   let dirty = true;

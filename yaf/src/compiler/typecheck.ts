@@ -24,6 +24,11 @@ function getTsProject(): Project {
   return tsProject;
 }
 
+/**
+ * Typechecks a component's HTML template expressions against its TypeScript class using `ts-morph`.
+ *
+ * @returns An array of formatted diagnostic messages (empty when valid).
+ */
 export function typeCheckTemplate(
   tsFilePath: string,
   tsCode: string,

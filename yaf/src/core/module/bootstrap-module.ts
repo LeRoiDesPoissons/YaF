@@ -4,6 +4,13 @@ import { ComponentConstructor, Constructor } from "../types";
 import { registerModule } from "./helpers";
 import { ModuleConstructor } from "./types";
 
+/**
+ * Bootstraps a root `@Module()` class, mounts its `bootstrap` component into `mountTarget`,
+ * attaches `window.__YAF__` devtools, and initializes the router.
+ *
+ * @param rootModule Root module class decorated with `@Module()`.
+ * @param mountTarget CSS selector or host `HTMLElement` (defaults to `'body'`).
+ */
 export function bootstrapModule(
   rootModule: Constructor,
   mountTarget: string | HTMLElement = 'body'

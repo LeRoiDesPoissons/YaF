@@ -1,6 +1,16 @@
 import { ref } from "./ref";
 import { ResourceState } from "./types";
 
+/**
+ * Wraps an async `fetcher` in reactive `data`, `loading`, and `error` refs with built-in abort support.
+ *
+ * @param fetcher Async loader receiving an `AbortSignal` cancelled on `reload()` or `abort()`.
+ * @param immediate Whether to trigger the initial load immediately (defaults to `true`).
+ * @example
+ * ```ts
+ * const users = resource((signal) => http.get<User[]>('/users', { signal }));
+ * ```
+ */
 export function resource<T>(
   fetcher: (signal: AbortSignal) => Promise<T>,
   immediate = true

@@ -18,6 +18,10 @@ const DEFAULT_RETRY_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 const DEFAULT_CACHE_TTL_MS = 60_000;
 const MAX_CACHE_ENTRIES = 500;
 
+/**
+ * Injectable HTTP client with typed methods, request/response interceptors,
+ * exponential-backoff retries, and bounded hierarchical `CacheKey` caching.
+ */
 @Injectable()
 export class HttpClient {
   private baseUrl = '';
@@ -30,6 +34,7 @@ export class HttpClient {
   private cache = new Map<string, CacheEntry>();
   private inFlight = new Map<string, InFlightEntry>();
 
+  /** Configures a default `baseUrl` and/or default request `headers` for all requests. */
   public configure(options: { baseUrl?: string; headers?: Record<string, string> }) {
     if (options.baseUrl !== undefined) {
       this.baseUrl = options.baseUrl.replace(/\/$/, '');
@@ -39,14 +44,17 @@ export class HttpClient {
     }
   }
 
+  /** Registers an async or sync interceptor invoked before each HTTP attempt. */
   public addRequestInterceptor(interceptor: RequestInterceptor) {
     this.requestInterceptors.push(interceptor);
   }
 
+  /** Registers an async or sync interceptor invoked on each raw `Response`. */
   public addResponseInterceptor(interceptor: ResponseInterceptor) {
     this.responseInterceptors.push(interceptor);
   }
 
+  /** Invalidates cached and in-flight entries matching a key, hierarchical array prefix, or `RegExp`. */
   public invalidateCache(matcher: CacheKey | RegExp): void {
     if (matcher instanceof RegExp) {
       for (const key of this.cache.keys()) {
@@ -78,6 +86,7 @@ export class HttpClient {
     }
   }
 
+  /** Clears all cached responses and marks all in-flight cached requests as invalidated. */
   public clearCache(): void {
     this.cache.clear();
     for (const entry of this.inFlight.values()) {

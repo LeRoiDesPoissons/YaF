@@ -1,5 +1,8 @@
 import { FieldsMap, FormValue } from "./types";
 
+/**
+ * Reactive form group aggregating a map of {@link FormField} controls with combined validity, dirty, and touched state.
+ */
 export class Form<T extends FieldsMap = FieldsMap> {
   private _listeners = new Set<(val: FormValue<T>) => void>();
 
@@ -39,10 +42,12 @@ export class Form<T extends FieldsMap = FieldsMap> {
     return this.controls[name];
   }
 
+  /** Marks every control in the form as touched and notifies bound templates. */
   public markAllAsTouched() {
     Object.values(this.controls).forEach(c => c.markAsTouched());
   }
 
+  /** Resets all controls to their initial values (or provided overrides) and clears dirty/touched flags. */
   public reset(values: Partial<FormValue<T>> = {}) {
     const record = values as Record<string, never>;
     for (const [key, ctrl] of Object.entries(this.controls)) {

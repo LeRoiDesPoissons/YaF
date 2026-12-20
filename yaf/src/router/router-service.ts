@@ -8,6 +8,10 @@ const PROTECTED_ELEMENT_PROPS = new Set([
   'style', 'className', 'innerHTML', 'outerHTML', 'tagName', 'slot', 'hidden', 'dir', 'lang', 'title'
 ]);
 
+/**
+ * Client-side history router supporting nested `<router-outlet>` views, `:params`,
+ * `redirectTo`, `canActivate`/`canDeactivate` guards, `resolve` data loaders, and lazy loading.
+ */
 export class RouterService {
   private routes: Route[] = [];
   private outlets = new Set<RouterOutlet>();
@@ -18,6 +22,7 @@ export class RouterService {
   private navigationId = 0;
   public current: RouteSnapshot = { path: '/', params: {}, query: {}, data: {} };
 
+  /** Clears all registered routes and resets active navigation state (used by `TestHarness.reset()`). */
   public reset(): void {
     this.routes = [];
     this.activeChain = [];
@@ -25,12 +30,14 @@ export class RouterService {
     this.current = { path: '/', params: {}, query: {}, data: {} };
   }
 
+  /** Subscribes to route snapshot changes; immediately invokes `listener` with the current snapshot. */
   public subscribe(listener: RouteListener): () => void {
     this.listeners.add(listener);
     listener(this.current);
     return () => this.listeners.delete(listener);
   }
 
+  /** Appends route definitions to the router and re-resolves the current URL if already started. */
   public addRoutes(routes: Route[]) {
     this.routes.push(...routes);
     if (this.isStarted) {
@@ -102,6 +109,7 @@ export class RouterService {
     return true;
   }
 
+  /** Navigates to `to`, running `canDeactivate`, `canActivate`, and `resolve` before updating browser history. */
   public async navigate(to: string, replace = false) {
     if (to === window.location.pathname + window.location.search) return;
 

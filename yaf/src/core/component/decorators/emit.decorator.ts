@@ -4,6 +4,16 @@ interface EmitHost extends HTMLElement {
   [key: symbol]: unknown;
 }
 
+/**
+ * Marks a component property as a custom event output (`@eventName="handler($event)"`).
+ * Lazily binds an {@link Emitter} instance to the component host element.
+ *
+ * @example
+ * ```ts
+ * @Emit() remove = new Emitter<number>();
+ * // this.remove.emit(this.task.id);
+ * ```
+ */
 export function Emit() {
   return function (target: object, propertyKey: string) {
     const privateKey = Symbol(propertyKey);

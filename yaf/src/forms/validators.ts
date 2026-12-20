@@ -4,6 +4,9 @@ function isEmpty(value: unknown): boolean {
   return value === null || value === undefined || value === '';
 }
 
+/**
+ * Built-in synchronous form validators for {@link FormField}.
+ */
 export const Validators = {
   required(value: unknown): ValidationErrors {
     const empty =
