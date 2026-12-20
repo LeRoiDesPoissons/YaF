@@ -1,3 +1,4 @@
+export type { ComponentSelector, ValidComponentSelector } from './component-selector.type';
 export type { OnChanges } from './on-changes.interface';
 export type { SimpleChange } from './simple-change.interface';
 export type { KeyedPoolEntry } from './keyed-pool-entry.interface';

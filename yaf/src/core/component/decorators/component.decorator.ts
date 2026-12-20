@@ -1,4 +1,5 @@
 import { Provider } from "../../di";
+import { ValidComponentSelector } from "../types";
 
 /**
  * Declares a YAF Web Component backed by Shadow DOM and a compiled HTML template.
@@ -15,12 +16,12 @@ import { Provider } from "../../di";
  * }
  * ```
  */
-export function Component(_meta: {
+export function Component<S extends string>(_meta: {
   /**
    * Custom element tag name (must contain a hyphen).
    * @example `'app-task-card'`
    */
-  selector: string;
+  selector: ValidComponentSelector<S>;
   /**
    * Relative path to the component's HTML template file.
    * @example `'./task-card.component.html'`
