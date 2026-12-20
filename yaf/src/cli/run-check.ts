@@ -55,3 +55,22 @@ export function runCheck(rootDir = process.cwd()): boolean {
   console.log('[yaf check] All component templates passed validation and typechecking.');
   return true;
 }
+
+/**
+ * Watches `src/` for `.ts` and `.html` changes and re-runs {@link runCheck}.
+ */
+export function runCheckWatch(rootDir = process.cwd()): void {
+  const srcRoot = path.resolve(rootDir, 'src');
+  runCheck(rootDir);
+  console.log(`[yaf check] Watching ${srcRoot} for changes...`);
+
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  fs.watch(srcRoot, { recursive: true }, (_event, filename) => {
+    if (!filename || (!filename.endsWith('.ts') && !filename.endsWith('.html'))) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      console.log(`\n[yaf check] Change detected in ${filename}, re-checking...`);
+      runCheck(rootDir);
+    }, 150);
+  });
+}

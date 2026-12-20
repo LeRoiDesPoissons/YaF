@@ -117,10 +117,26 @@ function registerInModule(
   console.log(`  ${colors.cyan('UPDATE')} ${path.relative(process.cwd(), modulePath)} (${field} += ${className})`);
 }
 
-export function runGenerate(schematic?: string, rawName?: string, dryRun = false) {
+export interface GenerateOptions {
+  dryRun?: boolean;
+  skipTests?: boolean;
+  flat?: boolean;
+}
+
+export function runGenerate(
+  schematic?: string,
+  rawName?: string,
+  optionsOrDryRun: boolean | GenerateOptions = false
+) {
+  const options: GenerateOptions =
+    typeof optionsOrDryRun === 'boolean' ? { dryRun: optionsOrDryRun } : optionsOrDryRun;
+  const dryRun = Boolean(options.dryRun);
+  const skipTests = Boolean(options.skipTests);
+  const flat = Boolean(options.flat);
+
   if (!schematic || !rawName) {
     console.error(
-      `\nUsage: ${colors.cyan('yaf generate <component|service|module|store|pipe|guard> <name> [--dry-run]')}\n`
+      `\nUsage: ${colors.cyan('yaf generate <component|service|module|store|pipe|guard|resolver|interceptor|token> <name> [--dry-run] [--skip-tests] [--flat]')}\n`
     );
     process.exit(1);
   }
@@ -134,7 +150,7 @@ export function runGenerate(schematic?: string, rawName?: string, dryRun = false
   switch (schematic) {
     case 'c':
     case 'component': {
-      const compDir = path.join(baseDir, kebabName);
+      const compDir = flat ? baseDir : path.join(baseDir, kebabName);
       const tsPath = path.join(compDir, `${kebabName}.component.ts`);
       writeFile(
         tsPath,
@@ -158,9 +174,10 @@ export class ${pascalName}Component {}\n`,
         `.${kebabName} {\n  display: block;\n}\n`,
         dryRun
       );
-      writeFile(
-        path.join(compDir, `${kebabName}.component.spec.ts`),
-        `import { describe, it, expect, beforeEach } from 'vitest';
+      if (!skipTests) {
+        writeFile(
+          path.join(compDir, `${kebabName}.component.spec.ts`),
+          `import { describe, it, expect, beforeEach } from 'vitest';
 import { TestHarness } from 'yaf/testing';
 import { ${pascalName}Component } from './${kebabName}.component';
 
@@ -177,8 +194,9 @@ describe('${pascalName}Component', () => {
     expect(fixture.shadowRoot.textContent).toContain('${kebabName} works!');
   });
 });\n`,
-        dryRun
-      );
+          dryRun
+        );
+      }
       registerInModule(tsPath, `${pascalName}Component`, 'declarations', dryRun);
       break;
     }
@@ -281,9 +299,53 @@ export function ${camelName}Guard(_to: RouteSnapshot): RouteGuardResult {
       break;
     }
 
+    case 'r':
+    case 'resolver': {
+      const tsPath = path.join(baseDir, `${kebabName}.resolver.ts`);
+      writeFile(
+        tsPath,
+        `import { RouteResolver, RouteSnapshot } from 'yaf/router';
+
+export const ${camelName}Resolver: RouteResolver = async (_to: RouteSnapshot) => {
+  return null;
+};\n`,
+        dryRun
+      );
+      break;
+    }
+
+    case 'i':
+    case 'interceptor': {
+      const tsPath = path.join(baseDir, `${kebabName}.interceptor.ts`);
+      writeFile(
+        tsPath,
+        `import { RequestInterceptor } from 'yaf/http';
+
+export const ${camelName}Interceptor: RequestInterceptor = (config) => {
+  return config;
+};\n`,
+        dryRun
+      );
+      break;
+    }
+
+    case 't':
+    case 'token': {
+      const tsPath = path.join(baseDir, `${kebabName}.token.ts`);
+      const constName = kebabName.replace(/-/g, '_').toUpperCase();
+      writeFile(
+        tsPath,
+        `import { InjectionToken } from 'yaf/core';
+
+export const ${constName} = new InjectionToken<string>('${constName}');\n`,
+        dryRun
+      );
+      break;
+    }
+
     default:
       console.error(
-        `\n${colors.yellow('Unknown schematic:')} "${schematic}". Use component, service, module, store, pipe, or guard.\n`
+        `\n${colors.yellow('Unknown schematic:')} "${schematic}". Use component, service, module, store, pipe, guard, resolver, interceptor, or token.\n`
       );
       process.exit(1);
   }

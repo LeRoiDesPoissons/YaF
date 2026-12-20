@@ -85,6 +85,9 @@ Sub-package	Purpose
 #### yaf/testing
   - `TestHarness` and `ComponentFixture` for mounting components, mocking providers,
   - flushing microtasks (`whenStable()`), and querying Shadow DOM in Vitest.
+#### yaf CLI
+  - `yaf new`, `yaf dev`, `yaf build`, `yaf test`, `yaf check [--watch]`, `yaf doctor`, `yaf routes`
+  - `yaf g` schematics: `component`, `service`, `module`, `store`, `pipe`, `guard`, `resolver`, `interceptor`, `token` (with `--dry-run`, `--skip-tests`, `--flat`)
 
 
 
