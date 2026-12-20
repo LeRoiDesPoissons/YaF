@@ -54,7 +54,8 @@
     "release": "yarn test && yarn build && npm publish",
     "release:patch": "npm version patch --no-git-tag-version && yarn release",
     "release:minor": "npm version minor --no-git-tag-version && yarn release",
-    "release:major": "npm version major --no-git-tag-version && yarn release"
+    "release:major": "npm version major --no-git-tag-version && yarn release",
+    "publish:wiki": "node scripts/publish-wiki.mjs"
   },
   "peerDependencies": {
     "typescript": "^5.0.0",
