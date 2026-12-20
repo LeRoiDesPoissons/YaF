@@ -154,7 +154,7 @@ export function runGenerate(
       const tsPath = path.join(compDir, `${kebabName}.component.ts`);
       writeFile(
         tsPath,
-        `import { Component } from 'yaf/core';
+        `import { Component } from '@leroidespoissons/yaf/core';
 
 @Component({
   selector: 'app-${kebabName}',
@@ -178,7 +178,7 @@ export class ${pascalName}Component {}\n`,
         writeFile(
           path.join(compDir, `${kebabName}.component.spec.ts`),
           `import { describe, it, expect, beforeEach } from 'vitest';
-import { TestHarness } from 'yaf/testing';
+import { TestHarness } from '@leroidespoissons/yaf/testing';
 import { ${pascalName}Component } from './${kebabName}.component';
 
 describe('${pascalName}Component', () => {
@@ -206,7 +206,7 @@ describe('${pascalName}Component', () => {
       const tsPath = path.join(baseDir, `${kebabName}.service.ts`);
       writeFile(
         tsPath,
-        `import { Injectable } from 'yaf/core';
+        `import { Injectable } from '@leroidespoissons/yaf/core';
 
 @Injectable()
 export class ${pascalName}Service {}\n`,
@@ -221,7 +221,7 @@ export class ${pascalName}Service {}\n`,
       const modDir = path.join(baseDir, kebabName);
       writeFile(
         path.join(modDir, `${kebabName}.module.ts`),
-        `import { Module, createFeatureModule } from 'yaf/core';
+        `import { Module, createFeatureModule } from '@leroidespoissons/yaf/core';
 
 @Module({
   declarations: [],
@@ -243,8 +243,8 @@ export class ${pascalName}Module {
       const reducerName = `${kebabName.replace(/-/g, '')}Reducer`;
       writeFile(
         tsPath,
-        `import { Injectable } from 'yaf/core';
-import { Action, Store, effectActionMiddleware } from 'yaf/store';
+        `import { Injectable } from '@leroidespoissons/yaf/core';
+import { Action, Store, effectActionMiddleware } from '@leroidespoissons/yaf/store';
 
 export interface ${pascalName}State {}
 
@@ -272,7 +272,7 @@ export class ${pascalName}Store extends Store<${pascalName}State, Action> {
       const tsPath = path.join(baseDir, `${kebabName}.pipe.ts`);
       writeFile(
         tsPath,
-        `import { Pipe, PipeTransform } from 'yaf/core';
+        `import { Pipe, PipeTransform } from '@leroidespoissons/yaf/core';
 
 @Pipe({ name: '${camelName}' })
 export class ${pascalName}Pipe implements PipeTransform {
@@ -289,7 +289,7 @@ export class ${pascalName}Pipe implements PipeTransform {
       const tsPath = path.join(baseDir, `${kebabName}.guard.ts`);
       writeFile(
         tsPath,
-        `import { RouteGuardResult, RouteSnapshot } from 'yaf/router';
+        `import { RouteGuardResult, RouteSnapshot } from '@leroidespoissons/yaf/router';
 
 export function ${camelName}Guard(_to: RouteSnapshot): RouteGuardResult {
   return true;
@@ -304,7 +304,7 @@ export function ${camelName}Guard(_to: RouteSnapshot): RouteGuardResult {
       const tsPath = path.join(baseDir, `${kebabName}.resolver.ts`);
       writeFile(
         tsPath,
-        `import { RouteResolver, RouteSnapshot } from 'yaf/router';
+        `import { RouteResolver, RouteSnapshot } from '@leroidespoissons/yaf/router';
 
 export const ${camelName}Resolver: RouteResolver = async (_to: RouteSnapshot) => {
   return null;
@@ -319,7 +319,7 @@ export const ${camelName}Resolver: RouteResolver = async (_to: RouteSnapshot) =>
       const tsPath = path.join(baseDir, `${kebabName}.interceptor.ts`);
       writeFile(
         tsPath,
-        `import { RequestInterceptor } from 'yaf/http';
+        `import { RequestInterceptor } from '@leroidespoissons/yaf/http';
 
 export const ${camelName}Interceptor: RequestInterceptor = (config) => {
   return config;
@@ -335,7 +335,7 @@ export const ${camelName}Interceptor: RequestInterceptor = (config) => {
       const constName = kebabName.replace(/-/g, '_').toUpperCase();
       writeFile(
         tsPath,
-        `import { InjectionToken } from 'yaf/core';
+        `import { InjectionToken } from '@leroidespoissons/yaf/core';
 
 export const ${constName} = new InjectionToken<string>('${constName}');\n`,
         dryRun

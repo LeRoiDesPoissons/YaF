@@ -70,11 +70,16 @@ export function runDoctor(rootDir = process.cwd()): boolean {
       ok = false;
     }
 
-    if (content.includes("exclude: ['yaf']") || content.includes('exclude: ["yaf"]')) {
-      console.log(`  ${colors.green('OK')}   vite.config.ts: optimizeDeps.exclude includes 'yaf'`);
+    if (
+      content.includes("exclude: ['@leroidespoissons/yaf']") ||
+      content.includes('exclude: ["@leroidespoissons/yaf"]') ||
+      content.includes("exclude: ['yaf']") ||
+      content.includes('exclude: ["yaf"]')
+    ) {
+      console.log(`  ${colors.green('OK')}   vite.config.ts: optimizeDeps.exclude includes '@leroidespoissons/yaf'`);
     } else {
       console.log(
-        `  ${colors.yellow('WARN')} vite.config.ts: add optimizeDeps: { exclude: ['yaf'] } to avoid duplicate singletons`
+        `  ${colors.yellow('WARN')} vite.config.ts: add optimizeDeps: { exclude: ['@leroidespoissons/yaf'] } to avoid duplicate singletons`
       );
     }
   } else {

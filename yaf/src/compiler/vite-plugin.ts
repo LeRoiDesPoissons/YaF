@@ -77,7 +77,7 @@ export function YafPlugin(options: YafPluginOptions = {}): YafVitePlugin {
 
       if (!transformed.isComponent) {
         return {
-          code: `import { Injector as __Injector } from 'yaf/core';\n${transformed.code}`,
+          code: `import { Injector as __Injector } from '@leroidespoissons/yaf/core';\n${transformed.code}`,
           map: (transformed.map as { mappings: string; version: number; names: string[]; sources: string[] } | null) ?? null
         };
       }
@@ -118,7 +118,7 @@ export function YafPlugin(options: YafPluginOptions = {}): YafVitePlugin {
         : `const __styles = '';`;
 
       const finalCode = `
-        import { BaseComponent as __YafBaseComponent, __hmrUpdate, __reconcileList, Injector as __Injector, pipeRegistry as __pipeRegistry } from 'yaf/core';
+        import { BaseComponent as __YafBaseComponent, __hmrUpdate, __reconcileList, Injector as __Injector, pipeRegistry as __pipeRegistry } from '@leroidespoissons/yaf/core';
         const __pipe = (name: string, val: unknown, ...args: unknown[]) => __pipeRegistry.transform(name, val, ...args);
         ${styleImport}
         ${transformed.code}

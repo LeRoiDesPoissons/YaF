@@ -41,7 +41,7 @@ export function runNew(appName?: string, dryRun = false) {
     "check": "yaf check"
   },
   "dependencies": {
-    "yaf": "^0.1.0"
+    "@leroidespoissons/yaf": "^0.1.0"
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",
@@ -74,12 +74,12 @@ export function runNew(appName?: string, dryRun = false) {
   writeFile(
     path.join(root, 'vite.config.ts'),
     `import { defineConfig } from 'vitest/config';
-import { YafPlugin, yafTestConfig } from 'yaf/vite';
+import { YafPlugin, yafTestConfig } from '@leroidespoissons/yaf/vite';
 
 export default defineConfig({
   plugins: [YafPlugin()],
   optimizeDeps: {
-    exclude: ['yaf']
+    exclude: ['@leroidespoissons/yaf']
   },
   test: yafTestConfig()
 });\n`,
@@ -104,7 +104,7 @@ export default defineConfig({
 
   writeFile(
     path.join(root, 'src/main.ts'),
-    `import { bootstrapModule } from 'yaf/core';
+    `import { bootstrapModule } from '@leroidespoissons/yaf/core';
 import { AppModule } from './app.module';
 
 bootstrapModule(AppModule, 'body');\n`,
@@ -113,7 +113,7 @@ bootstrapModule(AppModule, 'body');\n`,
 
   writeFile(
     path.join(root, 'src/app.module.ts'),
-    `import { Module } from 'yaf/core';
+    `import { Module } from '@leroidespoissons/yaf/core';
 import { AppComponent } from './app.component';
 
 @Module({
@@ -126,7 +126,7 @@ export class AppModule {}\n`,
 
   writeFile(
     path.join(root, 'src/app.component.ts'),
-    `import { Component } from 'yaf/core';
+    `import { Component } from '@leroidespoissons/yaf/core';
 
 @Component({
   selector: 'app-root',

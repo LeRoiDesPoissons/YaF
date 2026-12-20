@@ -1,7 +1,15 @@
 {
-  "name": "yaf",
+  "name": "@leroidespoissons/yaf",
   "version": "0.1.0",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LeRoiDesPoissons/YaF.git",
+    "directory": "yaf"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "bin": {
     "yaf": "./dist/cli/index.js"
   },
@@ -42,7 +50,11 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "test": "vitest run",
-    "prepack": "yarn build"
+    "prepack": "yarn build",
+    "release": "yarn test && yarn build && npm publish",
+    "release:patch": "npm version patch --no-git-tag-version && yarn release",
+    "release:minor": "npm version minor --no-git-tag-version && yarn release",
+    "release:major": "npm version major --no-git-tag-version && yarn release"
   },
   "peerDependencies": {
     "typescript": "^5.0.0",

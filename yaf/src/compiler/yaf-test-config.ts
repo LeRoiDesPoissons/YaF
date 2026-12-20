@@ -6,7 +6,7 @@ export function yafTestConfig() {
     environment: 'happy-dom' as const,
     server: {
       deps: {
-        inline: ['yaf']
+        inline: ['@leroidespoissons/yaf']
       }
     }
   };
