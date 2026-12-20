@@ -81,14 +81,14 @@ Sub-package	Purpose
   - Exponential-backoff retries
   - And hierarchical CacheKey array caching
 #### yaf/vite
-  - Build-time AST transformer
-  - Smart expression compiler
-  - Ts-morph control-flow template type-checker
-  - Custom element tag validator, and state-preserving HMR.
+  - Build-time AST transformer & smart expression compiler
+  - `ts-morph` control-flow template type-checker (toggleable via `YafPlugin({ typecheck: false })`)
+  - Custom element tag validator with `line:column` diagnostics, and state-preserving HMR.
 
 #### yaf/testing
-  - TestBed and ComponentFixture for mounting components, mocking providers, 
-  - flushing microtasks (whenStable()), and querying Shadow DOM in Vitest.
+  - `TestBed` and `ComponentFixture` for mounting components, mocking providers,
+  - flushing microtasks (`whenStable()`), querying Shadow DOM in Vitest,
+  - and `yafTestConfig()` for zero-config Vitest setup.
 
 
 
@@ -210,3 +210,12 @@ describe('TaskCardComponent', () => {
   });
 });
 ```
+
+### 7. Devtools & Runtime Diagnostics (yaf/core)
+
+When an app bootstraps via `bootstrapModule()`, YAF attaches `window.__YAF__` for inspecting live state in the browser console:
+- `window.__YAF__.components()` — inspect all mounted component instances and their reactive state
+- `window.__YAF__.injector` — inspect the root `DIContainer`
+- `window.__YAF__.pipes` — inspect registered pipes
+
+Runtime guards automatically warn on duplicate `*for` `trackBy` keys and abort infinite update loops.

@@ -1,12 +1,14 @@
 import { Router } from "../../router";
+import { attachDevtools } from "../devtools";
 import { ComponentConstructor, Constructor } from "../types";
 import { registerModule } from "./helpers";
 import { ModuleConstructor } from "./types";
 
 export function bootstrapModule(
-  rootModule: Constructor, 
+  rootModule: Constructor,
   mountTarget: string | HTMLElement = 'body'
 ) {
+  attachDevtools();
   registerModule(rootModule);
 
   const meta = (rootModule as ModuleConstructor).__moduleMeta;

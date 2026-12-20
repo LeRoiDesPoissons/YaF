@@ -11,14 +11,18 @@ npm run dev
 
 #### Generating Schematics (yaf g)
 
-Generate components, services, feature modules, or Redux stores from your project root—YAF automatically imports and registers them into your nearest *.module.ts:
+Generate components (with `.spec.ts`), services, feature modules, Redux stores, pipes, or route guards from your project root—YAF automatically imports and registers them into your nearest `*.module.ts`:
 ```bash
-yaf g component shared/modal       # Creates .ts, .html, .scss & adds to declarations
+yaf g component shared/modal       # Creates .ts, .html, .scss, .spec.ts & adds to declarations
 yaf g service core/auth            # Creates @Injectable() service & adds to providers
 yaf g store tasks/tasks            # Creates Redux Store & adds to providers
 yaf g module admin                 # Creates a feature @Module() with forChild()
+yaf g pipe shared/truncate         # Creates a custom @Pipe()
+yaf g guard core/auth              # Creates a route guard
 yaf check                          # Validates & typechecks all component templates
 ```
+
+Pass `--dry-run` to `yaf new` or `yaf g` to preview files without writing to disk.
 
 ### Manual Installation & Setup
 
@@ -43,7 +47,7 @@ yaf check                          # Validates & typechecks all component templa
 
 ```typescript
 import { defineConfig } from 'vitest/config';
-import { YafPlugin } from 'yaf/vite';
+import { YafPlugin, yafTestConfig } from 'yaf/vite';
 
 export default defineConfig({
   plugins: [YafPlugin()],
@@ -59,13 +63,6 @@ export default defineConfig({
       }
     }
   },
-  test: {
-    environment: 'happy-dom',
-    server: {
-      deps: {
-        inline: ['yaf']
-      }
-    }
-  }
+  test: yafTestConfig()
 });
 ```

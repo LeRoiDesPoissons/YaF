@@ -5,3 +5,4 @@ export type { ParsedElement } from './parsed-element.interface';
 export type { ParsedNode } from './parsed-node.type';
 export type { ProjectRegistry } from './project-registry.interface';
 export type { YafVitePlugin } from './yaf-vite-plugin.interface';
+export type { YafPluginOptions } from './yaf-plugin-options.interface';

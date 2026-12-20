@@ -5,8 +5,20 @@ const VOID_TAGS = new Set([
   'link', 'meta', 'param', 'source', 'track', 'wbr'
 ]);
 
+function getLineCol(src: string, index: number): { line: number; column: number } {
+  let line = 1;
+  let lastNewline = -1;
+  for (let k = 0; k < index; k++) {
+    if (src[k] === '\n') {
+      line++;
+      lastNewline = k;
+    }
+  }
+  return { line, column: index - lastNewline };
+}
+
 export function parseTemplateHTML(html: string): ParsedNode[] {
-  const cleaned = html.replace(/<!--[\s\S]*?-->/g, '');
+  const cleaned = html.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '));
   const root: ParsedElement = {
     type: 'element',
     tagName: 'root',
@@ -24,12 +36,12 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
       const end = nextTag === -1 ? len : nextTag;
       const text = cleaned.slice(i, end);
       if (text.trim()) {
-        stack[stack.length - 1].children.push({ type: 'text', text });
+        const loc = getLineCol(cleaned, i);
+        stack[stack.length - 1].children.push({ type: 'text', text, ...loc });
       }
       i = end;
       continue;
     }
-
 
     if (cleaned[i + 1] === '/') {
       const closeEnd = cleaned.indexOf('>', i + 2);
@@ -39,14 +51,14 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
       continue;
     }
 
-
+    const tagStart = i;
     let j = i + 1;
     while (j < len && /[a-zA-Z0-9-]/.test(cleaned[j])) j++;
     const tagName = cleaned.slice(i + 1, j).toLowerCase();
 
     if (!tagName) {
-
-      stack[stack.length - 1].children.push({ type: 'text', text: '<' });
+      const loc = getLineCol(cleaned, i);
+      stack[stack.length - 1].children.push({ type: 'text', text: '<', ...loc });
       i++;
       continue;
     }
@@ -68,7 +80,6 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
         break;
       }
 
-
       const nameStart = j;
       while (j < len && !/[\s=/>]/.test(cleaned[j])) j++;
       const attrName = cleaned.slice(nameStart, j);
@@ -84,7 +95,7 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
           const valStart = j;
           while (j < len && cleaned[j] !== quote) j++;
           attrVal = cleaned.slice(valStart, j);
-          if (j < len) j++; 
+          if (j < len) j++;
         } else {
           const valStart = j;
           while (j < len && !/[\s>]/.test(cleaned[j])) j++;
@@ -97,11 +108,13 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
       }
     }
 
+    const loc = getLineCol(cleaned, tagStart);
     const el: ParsedElement = {
       type: 'element',
       tagName,
       attributes: attrs,
-      children: []
+      children: [],
+      ...loc
     };
 
     stack[stack.length - 1].children.push(el);

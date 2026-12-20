@@ -6,6 +6,7 @@ export { validateTemplateTags } from './tag-validator';
 export { compileTemplate } from './template-compiler';
 export { typeCheckTemplate } from './typecheck';
 export { YafPlugin } from './vite-plugin';
+export { yafTestConfig } from './yaf-test-config';
 export type {
   ComponentMeta,
   TransformResult,
@@ -13,5 +14,6 @@ export type {
   ParsedElement,
   ParsedNode,
   ProjectRegistry,
-  YafVitePlugin
+  YafVitePlugin,
+  YafPluginOptions
 } from './types';

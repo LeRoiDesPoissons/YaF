@@ -6,9 +6,10 @@ import { compileTemplate } from './template-compiler';
 import { typeCheckTemplate } from './typecheck';
 import { validateTemplateTags } from './tag-validator';
 import { scanProjectRegistry } from './scan-project-registry';
-import { ProjectRegistry, YafVitePlugin } from './types';
+import { ProjectRegistry, YafPluginOptions, YafVitePlugin } from './types';
 
-export function YafPlugin(): YafVitePlugin {
+export function YafPlugin(options: YafPluginOptions = {}): YafVitePlugin {
+  const enableTypecheck = options.typecheck ?? true;
   let cachedRegistry: ProjectRegistry | null = null;
 
   function getRegistry(): ProjectRegistry {
@@ -60,9 +61,11 @@ export function YafPlugin(): YafVitePlugin {
       const htmlPath = path.resolve(path.dirname(id), meta.templateUrl);
       const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
 
-      const typeErrors = typeCheckTemplate(id, code, className, htmlContent);
-      if (typeErrors.length > 0) {
-        this.error(typeErrors.join('\n'));
+      if (enableTypecheck) {
+        const typeErrors = typeCheckTemplate(id, code, className, htmlContent);
+        if (typeErrors.length > 0) {
+          this.error(typeErrors.join('\n'));
+        }
       }
 
       const registry = getRegistry();

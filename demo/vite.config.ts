@@ -1,8 +1,8 @@
 import { defineConfig } from 'vitest/config';
-import { YafPlugin } from 'yaf/vite';
+import { YafPlugin, yafTestConfig } from 'yaf/vite';
 
 export default defineConfig({
-  plugins: [YafPlugin()],
+  plugins: [YafPlugin({ typecheck: true })],
   optimizeDeps: {
     exclude: ['yaf']
   },
@@ -15,12 +15,5 @@ export default defineConfig({
       }
     }
   },
-  test: {
-    environment: 'happy-dom',
-    server: {
-      deps: {
-        inline: ['yaf']
-      }
-    }
-  }
+  test: yafTestConfig()
 });

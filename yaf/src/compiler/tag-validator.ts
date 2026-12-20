@@ -18,14 +18,15 @@ export function validateTemplateTags(
 
     if (tag.includes('-') && !BUILTIN_TAGS.has(tag)) {
       const compClass = registry.selectorToComponent.get(tag);
+      const loc = node.line !== undefined ? `:${node.line}:${node.column ?? 1}` : '';
 
       if (!compClass) {
         errors.push(
-          `[Unknown Element] <${tag}> in ${htmlFilePath} does not match any @Component({ selector: '${tag}' }).`
+          `[Unknown Element] <${tag}> in ${htmlFilePath}${loc} does not match any @Component({ selector: '${tag}' }).`
         );
       } else if (!registry.declaredComponents.has(compClass)) {
         errors.push(
-          `[Undeclared Component] <${tag}> (${compClass}) is used in ${htmlFilePath}, but ${compClass} is not listed in any @Module({ declarations: [...] }).`
+          `[Undeclared Component] <${tag}> (${compClass}) is used in ${htmlFilePath}${loc}, but ${compClass} is not listed in any @Module({ declarations: [...] }).`
         );
       }
     }

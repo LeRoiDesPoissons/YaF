@@ -8,7 +8,7 @@ export default defineConfig({
     'http/index': 'src/http/index.ts',
     'forms/index': 'src/forms/index.ts',
     'testing/index': 'src/testing/index.ts',
-    'compiler/vite-plugin': 'src/compiler/vite-plugin.ts',
+    'compiler/vite-plugin': 'src/compiler/index.ts',
     'cli/index': 'src/cli/index.ts'
   },
   format: ['esm'],

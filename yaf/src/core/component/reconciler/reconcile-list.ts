@@ -17,6 +17,10 @@ export function __reconcileList<T>(
   const keys = items.map(keyFn);
   const nextKeys = new Set(keys);
 
+  if (nextKeys.size !== keys.length) {
+    console.warn(`[yaf/for] Duplicate key detected in *for loop (${poolId}). Ensure trackBy returns unique keys.`);
+  }
+
   for (const [key, entry] of pool.entries()) {
     if (!nextKeys.has(key)) {
       entry.el.parentNode?.removeChild(entry.el);
