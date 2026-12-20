@@ -1,13 +1,13 @@
-import { signal } from "./signal";
+import { ref } from "./ref";
 import { ResourceState } from "./types";
 
 export function resource<T>(
   fetcher: (signal: AbortSignal) => Promise<T>,
   immediate = true
 ): ResourceState<T> {
-  const data = signal<T | undefined>(undefined);
-  const loading = signal<boolean>(false);
-  const error = signal<unknown>(null);
+  const data = ref<T | undefined>(undefined);
+  const loading = ref<boolean>(false);
+  const error = ref<unknown>(null);
   let controller: AbortController | null = null;
 
   const abort = () => {

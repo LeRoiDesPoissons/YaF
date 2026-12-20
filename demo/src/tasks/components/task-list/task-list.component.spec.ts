@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { TestBed } from 'yaf/testing';
+import { TestHarness } from 'yaf/testing';
 import { TaskListComponent } from './task-list.component';
 import { TaskApiService } from '../../../core/api.service';
 import { UiCardComponent } from '../../../shared/ui-card/ui-card.component';
@@ -19,7 +19,7 @@ describe('TaskListComponent', () => {
   };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
+    TestHarness.configureTestingModule({
       declarations: [TaskListComponent, TaskCardComponent, UiCardComponent],
       providers: [
         { provide: TaskApiService, useValue: mockApi },
@@ -29,7 +29,7 @@ describe('TaskListComponent', () => {
   });
 
   it('loads initial tasks and validates form input', async () => {
-    const fixture = TestBed.createComponent(TaskListComponent);
+    const fixture = TestHarness.createComponent(TaskListComponent);
     await fixture.whenStable();
 
     expect(mockApi.getTasks).toHaveBeenCalledWith('all');

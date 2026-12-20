@@ -45,13 +45,13 @@ export function YafPlugin(options: YafPluginOptions = {}): YafVitePlugin {
     transform(code, id) {
       if (!id.endsWith('.ts') || id.endsWith('.d.ts')) return null;
 
-      const transformed = transformComponentClass(code);
+      const transformed = transformComponentClass(code, id);
       if (!transformed.isComponent && !transformed.hasInjectable) return null;
 
       if (!transformed.isComponent) {
         return {
           code: `import { Injector as __Injector } from 'yaf/core';\n${transformed.code}`,
-          map: null
+          map: (transformed.map as { mappings: string; version: number; names: string[]; sources: string[] } | null) ?? null
         };
       }
 

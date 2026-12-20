@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from 'yaf/core';
+import { Component, Prop, Emit, Emitter } from 'yaf/core';
 import { Task } from '../../../core/api.service';
 
 @Component({
@@ -6,9 +6,9 @@ import { Task } from '../../../core/api.service';
   templateUrl: './task-card.component.html'
 })
 export class TaskCardComponent {
-  @Input() task!: Task;
-  @Output() toggle = new EventEmitter<number>();
-  @Output() remove = new EventEmitter<number>();
+  @Prop() task!: Task;
+  @Emit() toggle = new Emitter<number>();
+  @Emit() remove = new Emitter<number>();
 
   onToggle() {
     this.toggle.emit(this.task.id);

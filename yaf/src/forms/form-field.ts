@@ -1,6 +1,6 @@
 import { ValidatorFn, ValidationErrors } from "./types";
 
-export class FormControl<T = unknown> {
+export class FormField<T = unknown> {
   private _value: T;
   private readonly _initialValue: T;
   private _validators: ValidatorFn[];

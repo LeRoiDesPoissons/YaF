@@ -1,17 +1,17 @@
-import { EventEmitter } from "../helpers";
+import { Emitter } from "../helpers";
 
-interface OutputHost extends HTMLElement {
+interface EmitHost extends HTMLElement {
   [key: symbol]: unknown;
 }
 
-export function Output() {
+export function Emit() {
   return function (target: object, propertyKey: string) {
     const privateKey = Symbol(propertyKey);
     Object.defineProperty(target, propertyKey, {
-      get(this: OutputHost) {
-        let emitter = this[privateKey] as EventEmitter | undefined;
+      get(this: EmitHost) {
+        let emitter = this[privateKey] as Emitter | undefined;
         if (!emitter) {
-          emitter = new EventEmitter(this, propertyKey);
+          emitter = new Emitter(this, propertyKey);
           this[privateKey] = emitter;
         } else if (!emitter.host) {
           emitter.host = this;
@@ -19,7 +19,7 @@ export function Output() {
         }
         return emitter;
       },
-      set(this: OutputHost, val: unknown) {
+      set(this: EmitHost, val: unknown) {
         if (val && typeof val === 'object' && 'emit' in val) {
           const emitter = val as { host?: HTMLElement; eventName?: string };
           emitter.host = this;

@@ -1,4 +1,4 @@
-export interface AbstractFormControl {
+export interface AbstractFormField {
   readonly value: unknown;
   readonly valid: boolean;
   readonly invalid: boolean;

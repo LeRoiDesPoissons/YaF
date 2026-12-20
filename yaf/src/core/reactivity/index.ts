@@ -1,5 +1,5 @@
-export { signal } from './signal';
-export { computed } from './computed';
+export { ref } from './ref';
+export { derived } from './derived';
 export { effect } from './effect';
 export { resource } from './resource';
-export type { ReadonlySignal, Signal, ResourceState } from './types';
+export type { ReadonlyRef, Ref, ResourceState } from './types';

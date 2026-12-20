@@ -6,4 +6,5 @@ export interface TransformResult {
   className: string;
   meta: ComponentMeta;
   code: string;
+  map?: unknown;
 }

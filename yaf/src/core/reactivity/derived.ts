@@ -1,7 +1,7 @@
 import { reactiveContext } from "./reactive-context";
-import { ReadonlySignal } from "./types";
+import { ReadonlyRef } from "./types";
 
-export function computed<T>(compute: () => T): ReadonlySignal<T> {
+export function derived<T>(compute: () => T): ReadonlyRef<T> {
   let cachedValue: T;
   let dirty = true;
   const subscribers = new Set<() => void>();
@@ -23,7 +23,7 @@ export function computed<T>(compute: () => T): ReadonlySignal<T> {
       dirty = false;
     }
     return cachedValue;
-  }) as ReadonlySignal<T>;
+  }) as ReadonlyRef<T>;
 
   Object.defineProperty(read, 'value', {
     get: () => read(),

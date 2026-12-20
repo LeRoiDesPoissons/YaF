@@ -1,7 +1,7 @@
 import { reactiveContext } from "./reactive-context";
-import { Signal } from "./types";
+import { Ref } from "./types";
 
-export function signal<T>(initialValue: T): Signal<T> {
+export function ref<T>(initialValue: T): Ref<T> {
   let value = initialValue;
   const subscribers = new Set<() => void>();
 
@@ -11,7 +11,7 @@ export function signal<T>(initialValue: T): Signal<T> {
       subscribers.add(active);
     }
     return value;
-  }) as Signal<T>;
+  }) as Ref<T>;
 
   Object.defineProperty(read, 'value', {
     get: () => read(),

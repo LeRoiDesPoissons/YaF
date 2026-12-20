@@ -1,3 +1,3 @@
-export type { ReadonlySignal } from './readonly-signal.interface';
-export type { Signal } from './signal.interface';
+export type { ReadonlyRef } from './readonly-ref.interface';
+export type { Ref } from './ref.interface';
 export type { ResourceState } from './resource-state.interface';

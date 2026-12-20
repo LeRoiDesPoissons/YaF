@@ -1,18 +1,18 @@
-import { Component, Input, OnInit, OnChanges } from 'yaf/core';
+import { Component, Prop, OnMount, OnChanges } from 'yaf/core';
 import { TaskApiService, Task } from '../../../core/api.service';
 
 @Component({
   selector: 'task-detail-page',
   templateUrl: './task-detail.component.html'
 })
-export class TaskDetailComponent implements OnInit, OnChanges {
-  @Input() id = '';
+export class TaskDetailComponent implements OnMount, OnChanges {
+  @Prop() id = '';
   task: Task | null = null;
   loading = false;
 
   constructor(private api: TaskApiService) {}
 
-  onInit() {
+  onMount() {
     this.fetchDetail();
   }
 

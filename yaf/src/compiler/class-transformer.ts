@@ -12,7 +12,7 @@ const traverse: TraverseFn =
 const generate: GenerateFn =
   (generateModule as unknown as { default?: GenerateFn }).default ?? generateModule;
 
-export function transformComponentClass(sourceCode: string): TransformResult {
+export function transformComponentClass(sourceCode: string, filename = 'component.ts'): TransformResult {
   const ast = parser.parse(sourceCode, {
     sourceType: 'module',
     plugins: ['typescript', 'decorators-legacy']
@@ -69,12 +69,18 @@ export function transformComponentClass(sourceCode: string): TransformResult {
     }
   });
 
+  const output = generate(ast, {
+    sourceMaps: true,
+    sourceFileName: filename
+  }, sourceCode);
+
   return {
     isComponent,
     hasInjectable,
     className,
     meta,
-    code: generate(ast).code
+    code: output.code,
+    map: output.map
   };
 }
 

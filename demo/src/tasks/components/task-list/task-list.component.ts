@@ -1,5 +1,5 @@
-import { Component, OnInit, Watch } from 'yaf/core';
-import { FormGroup, FormControl, Validators } from 'yaf/forms';
+import { Component, OnMount, Observe } from 'yaf/core';
+import { Form, FormField, Validators } from 'yaf/forms';
 import { TaskFilter, TasksStore } from '../../task.store';
 
 
@@ -8,23 +8,23 @@ import { TaskFilter, TasksStore } from '../../task.store';
   templateUrl: './task-list.component.html',
   styleUrl: './task-list.component.scss'
 })
-export class TaskListComponent implements OnInit {
-  taskForm = new FormGroup({
-    title: new FormControl('', [Validators.required, Validators.minLength(3)])
+export class TaskListComponent implements OnMount {
+  taskForm = new Form({
+    title: new FormField('', [Validators.required, Validators.minLength(3)])
   });
 
   selectedFilter: TaskFilter = 'all';
 
   constructor(private store: TasksStore) {}
 
-  onInit() {
+  onMount() {
     this.store.connect(this);
     if (this.store.getState().items.length === 0) {
       this.store.dispatch(this.store.loadTasks('all'));
     }
   }
 
-  @Watch('selectedFilter')
+  @Observe('selectedFilter')
   onFilterChanged(nextFilter: TaskFilter) {
     this.store.dispatch(this.store.loadTasks(nextFilter));
   }

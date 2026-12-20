@@ -3,12 +3,11 @@ import { ComponentFixture } from "./helpers";
 import { TestingModuleConfig } from "./types";
 import { ComponentConstructor, Constructor } from "../core/types";
 
-export class TestBedService {
+export class TestHarnessService {
   private fixtures: ComponentFixture<unknown>[] = [];
 
   configureTestingModule(config: TestingModuleConfig) {
     this.reset();
-
 
     const standardProviders: Constructor[] = [];
     for (const provider of config.providers || []) {
@@ -33,7 +32,7 @@ export class TestBedService {
     const selector = (componentClass as ComponentConstructor<T>).__selector;
     if (!selector) {
       throw new Error(
-        `[yaf/testing] ${componentClass.name} has no __selector. Ensure yafPlugin() is enabled in vitest.config.ts.`
+        `[yaf/testing] ${componentClass.name} has no __selector. Ensure YafPlugin() is enabled in vite.config.ts.`
       );
     }
     const fixture = new ComponentFixture<T>(selector);

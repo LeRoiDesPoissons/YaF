@@ -1,9 +1,4 @@
-export { FormControl } from './form-control';
-export { FormGroup } from './form-group';
+export { FormField } from './form-field';
+export { Form } from './form';
 export { Validators } from './validators';
-export type { 
-    ControlsMap, 
-    FormGroupValue, 
-    ValidatorFn, 
-    ValidationErrors,
-} from './types';
+export type { AbstractFormField, FieldsMap, FormValue, ValidationErrors, ValidatorFn } from './types';

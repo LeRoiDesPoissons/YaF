@@ -1,7 +1,7 @@
-import { ControlsMap, FormGroupValue } from "./types";
+import { FieldsMap, FormValue } from "./types";
 
-export class FormGroup<T extends ControlsMap = ControlsMap> {
-  private _listeners = new Set<(val: FormGroupValue<T>) => void>();
+export class Form<T extends FieldsMap = FieldsMap> {
+  private _listeners = new Set<(val: FormValue<T>) => void>();
 
   constructor(public readonly controls: T) {
     for (const ctrl of Object.values(controls)) {
@@ -11,12 +11,12 @@ export class FormGroup<T extends ControlsMap = ControlsMap> {
     }
   }
 
-  public get value(): FormGroupValue<T> {
+  public get value(): FormValue<T> {
     const result: Record<string, unknown> = {};
     for (const [key, ctrl] of Object.entries(this.controls)) {
       result[key] = ctrl.value;
     }
-    return result as FormGroupValue<T>;
+    return result as FormValue<T>;
   }
 
   public get valid(): boolean {
@@ -43,7 +43,7 @@ export class FormGroup<T extends ControlsMap = ControlsMap> {
     Object.values(this.controls).forEach(c => c.markAsTouched());
   }
 
-  public reset(values: Partial<FormGroupValue<T>> = {}) {
+  public reset(values: Partial<FormValue<T>> = {}) {
     const record = values as Record<string, never>;
     for (const [key, ctrl] of Object.entries(this.controls)) {
       if (key in values) {
@@ -54,7 +54,7 @@ export class FormGroup<T extends ControlsMap = ControlsMap> {
     }
   }
 
-  public onChange(fn: (val: FormGroupValue<T>) => void): () => void {
+  public onChange(fn: (val: FormValue<T>) => void): () => void {
     this._listeners.add(fn);
     return () => this._listeners.delete(fn);
   }

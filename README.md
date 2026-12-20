@@ -19,7 +19,7 @@ _another disclaimer, although I started implementation fully myself I did need t
 
 ### 1. Configure tsconfig.json
 
-Enable experimental decorators and disable useDefineForClassFields so class properties work cleanly with @Input() and @Output() accessors:
+Enable experimental decorators and disable useDefineForClassFields so class properties work cleanly with `@Prop()` and `@Emit()` accessors:
 Include libs to support features.
 ```json
 {
@@ -56,12 +56,12 @@ export default defineConfig({
 Sub-package	Purpose
 #### yaf/core
   - `@Component`, `@Module`, `@Injectable`, `@Pipe`
-  - `@Input`, `@Output`, `@Watch`, `@HostBinding`, `@HostListener`
-  - `EventEmitter`, `bootstrapModule`, `createFeatureModule`
+  - `@Prop`, `@Emit`, `@Observe`, `@Reflect`, `@On`
+  - `Emitter`, `bootstrapModule`, `createFeatureModule`
   - `InjectionToken`, `DIContainer`, and `useValue` / `useClass` / `useFactory` providers
-  - Fine-grained reactivity: `signal()`, `computed()`, `effect()`, `resource()`
+  - Fine-grained reactivity: `ref()`, `derived()`, `effect()`, `resource()`
   - Built-in pipes: `uppercase`, `lowercase`, `json`, `currency`, `date`
-  - Lifecycle interfaces (`OnInit`, `OnChanges`, `OnDestroy`)
+  - Lifecycle interfaces (`OnMount`, `OnChanges`, `OnUnmount`)
   - Native `<slot>` content projection
 #### yaf/router
   - `Router`, `<router-outlet>`, `<router-link>`
@@ -86,9 +86,8 @@ Sub-package	Purpose
   - Custom element tag validator with `line:column` diagnostics, and state-preserving HMR.
 
 #### yaf/testing
-  - `TestBed` and `ComponentFixture` for mounting components, mocking providers,
-  - flushing microtasks (`whenStable()`), querying Shadow DOM in Vitest,
-  - and `yafTestConfig()` for zero-config Vitest setup.
+  - `TestHarness` and `ComponentFixture` for mounting components, mocking providers,
+  - flushing microtasks (`whenStable()`), and querying Shadow DOM in Vitest.
 
 
 
@@ -115,16 +114,16 @@ Components pair a TypeScript class with external .html and .scss files scoped au
 - Two-Way Binding: `[(value)]="draftText"` or `[(checked)]="isDone"`
 - Reactive Form Binding: `[formControl]="form.controls.title"`
 - Class & Style Bindings: `[class.active]="isSelected"` and `[style.color]="statusColor"`
-- Host Bindings & Listeners: `@HostBinding('class.active')`, `@HostBinding('attr.disabled')`, `@HostListener('click')`
+- Host Bindings & Listeners: `@Reflect('class.active')`, `@Reflect('attr.disabled')`, `@On('click')`
 - Conditionals: `*if="!isLoading && user"` with optional adjacent `*else` sibling
 - Keyed Loops: `*for="item of items; index as i; trackBy: item.id"`
 
 ### 2. Reactivity & Dependency Injection (yaf/core)
 
-Alongside Proxy reactivity on component properties, you can use fine-grained signals and async resources:
+Alongside Proxy reactivity on component properties, you can use fine-grained refs and async resources:
 ```typescript
-const count = signal(0);
-const doubled = computed(() => count() * 2);
+const count = ref(0);
+const doubled = derived(() => count() * 2);
 const users = resource((signal) => http.get<User[]>('/users', { signal }));
 ```
 
@@ -166,7 +165,7 @@ export class AppStore extends Store<AppState, AppAction> {
   }
 }
 ```
-Call this.store.connect(this) inside onInit() to automatically schedule batched DOM updates whenever state changes.
+Call `this.store.connect(this)` inside `onMount()` to automatically schedule batched DOM updates whenever state changes.
 
 ### 4. HTTP Client (yaf/http)
 
@@ -185,9 +184,9 @@ this.http.invalidateCache(['tasks', 'list']);
 ### 5. Reactive Forms (yaf/forms)
 
 ```typescript
-form = new FormGroup({
-  title: new FormControl('', [Validators.required, Validators.minLength(3)]),
-  assigneeEmail: new FormControl('', [Validators.email])
+form = new Form({
+  title: new FormField('', [Validators.required, Validators.minLength(3)]),
+  assigneeEmail: new FormField('', [Validators.email])
 });
 ```
 
@@ -196,13 +195,13 @@ form = new FormGroup({
 ```typescript
 describe('TaskCardComponent', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({
+    TestHarness.configureTestingModule({
       declarations: [TaskCardComponent]
     });
   });
 
   it('renders task title', async () => {
-    const fixture = TestBed.createComponent(TaskCardComponent);
+    const fixture = TestHarness.createComponent(TaskCardComponent);
     fixture.componentInstance.task = { id: 1, title: 'Ship YAF v1.0', completed: false };
     await fixture.whenStable();
 

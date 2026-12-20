@@ -161,18 +161,18 @@ export class ${pascalName}Component {}\n`,
       writeFile(
         path.join(compDir, `${kebabName}.component.spec.ts`),
         `import { describe, it, expect, beforeEach } from 'vitest';
-import { TestBed } from 'yaf/testing';
+import { TestHarness } from 'yaf/testing';
 import { ${pascalName}Component } from './${kebabName}.component';
 
 describe('${pascalName}Component', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({
+    TestHarness.configureTestingModule({
       declarations: [${pascalName}Component]
     });
   });
 
   it('should render', async () => {
-    const fixture = TestBed.createComponent(${pascalName}Component);
+    const fixture = TestHarness.createComponent(${pascalName}Component);
     await fixture.whenStable();
     expect(fixture.shadowRoot.textContent).toContain('${kebabName} works!');
   });
