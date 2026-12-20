@@ -1,5 +1,6 @@
-import { parseTemplateHTML, ParsedNode, ParsedElement } from './html-parser';
+import { parseTemplateHTML } from './html-parser';
 import { compileExpression } from './expression-compiler';
+import { ParsedElement, ParsedNode } from './types';
 
 export function compileTemplate(html: string): { mountCode: string; updateCode: string } {
   const nodes = parseTemplateHTML(html);
@@ -26,9 +27,10 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
             return `\${${compileExpression(code, localVars)}}`;
           }) +
           '`';
+        const valVar = `__v_${idCounter++}`;
         mOut.push(`${decl}${tRef} = document.createTextNode('');`);
         mOut.push(`${parentExpr}.appendChild(${tRef});`);
-        uOut.push(`${tRef}.nodeValue = ${expr};`);
+        uOut.push(`const ${valVar} = ${expr}; if (${tRef}.nodeValue !== ${valVar}) { ${tRef}.nodeValue = ${valVar}; }`);
       } else {
         mOut.push(`${parentExpr}.appendChild(document.createTextNode(${JSON.stringify(node.text)}));`);
       }
@@ -69,11 +71,15 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
             ${anchorRef},
             ${compiledList} || [],
             (${itemVar}) => ${keyExpr},
-            (${itemVar}) => {
+            (__initItem) => {
+              let ${itemVar} = __initItem;
               ${rowMount.join('\n')}
               return {
                 el: ${rowRootVar},
-                update: (${itemVar}) => { ${rowUpdate.join('\n')} }
+                update: (__nextItem) => {
+                  ${itemVar} = __nextItem;
+                  ${rowUpdate.join('\n')}
+                }
               };
             }
           );
@@ -131,11 +137,12 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
           : `${compileExpression(val, localVars)}($event)`;
         mOut.push(`${elRef}.addEventListener('${eventName}', ($event) => { ${handler}; });`);
       } else if (attr.startsWith('[(') && attr.endsWith(')]')) {
-        // Two-way binding: [(value)]="draft"
+        // Two-way binding: [(value)]="draft" or [(checked)]="isDone"
         const propName = attr.slice(2, -2);
         const targetExpr = compileExpression(val, localVars);
-        uOut.push(`if (${elRef}['${propName}'] !== ${targetExpr}) { ${elRef}['${propName}'] = ${targetExpr} ?? ''; }`);
-        const eventName = propName === 'value' || propName === 'checked' ? 'input' : `${propName}Change`;
+        const normalizedVal = propName === 'checked' ? `Boolean(${targetExpr})` : `(${targetExpr} ?? '')`;
+        uOut.push(`if (${elRef}['${propName}'] !== ${normalizedVal}) { ${elRef}['${propName}'] = ${normalizedVal}; }`);
+        const eventName = propName === 'checked' ? 'change' : propName === 'value' ? 'input' : `${propName}Change`;
         mOut.push(`
           ${elRef}.addEventListener('${eventName}', ($event) => {
             const nextVal = $event instanceof CustomEvent ? $event.detail : $event.target['${propName}'];
@@ -182,7 +189,8 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
         // Property binding: [to]="'/todos/' + item.id"
         const propName = attr.slice(1, -1);
         const propExpr = compileExpression(val, localVars);
-        uOut.push(`${elRef}['${propName}'] = ${propExpr};`);
+        const valVar = `__p_${idCounter++}`;
+        uOut.push(`const ${valVar} = ${propExpr}; if (${elRef}['${propName}'] !== ${valVar}) { ${elRef}['${propName}'] = ${valVar}; }`);
       } else {
         mOut.push(`${elRef}.setAttribute('${attr}', ${JSON.stringify(val)});`);
       }

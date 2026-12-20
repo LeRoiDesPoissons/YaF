@@ -1,4 +1,4 @@
-export interface Action<T extends string = string, P = any> {
+export interface Action<T extends string = string, P = unknown> {
   type: T;
   payload?: P;
 }

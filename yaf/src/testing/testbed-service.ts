@@ -1,10 +1,10 @@
 import { Injector, Module, registerModule } from "../core";
 import { ComponentFixture } from "./helpers";
 import { TestingModuleConfig } from "./types";
-import { Constructor } from "../core/types";
+import { ComponentConstructor, Constructor } from "../core/types";
 
 export class TestBedService {
-  private fixtures: ComponentFixture<any>[] = [];
+  private fixtures: ComponentFixture<unknown>[] = [];
 
   configureTestingModule(config: TestingModuleConfig) {
     this.reset();
@@ -13,7 +13,7 @@ export class TestBedService {
     const standardProviders: Constructor[] = [];
     for (const provider of config.providers || []) {
       if (typeof provider === 'object' && 'provide' in provider) {
-        (Injector as any).instances.set(provider.provide, provider.useValue);
+        Injector.override(provider.provide, provider.useValue);
       } else {
         standardProviders.push(provider);
       }
@@ -30,7 +30,7 @@ export class TestBedService {
   }
 
   createComponent<T>(componentClass: Constructor<T>): ComponentFixture<T> {
-    const selector = (componentClass as any).__selector;
+    const selector = (componentClass as ComponentConstructor<T>).__selector;
     if (!selector) {
       throw new Error(
         `[yaf/testing] ${componentClass.name} has no __selector. Ensure yafPlugin() is enabled in vitest.config.ts.`
@@ -44,6 +44,6 @@ export class TestBedService {
   reset() {
     this.fixtures.forEach(f => f.destroy());
     this.fixtures = [];
-    (Injector as any).instances.clear();
+    Injector.clear();
   }
 }

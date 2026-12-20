@@ -6,6 +6,7 @@ export function __hmrUpdate(selector: string, newMount: () => void, newUpdate: (
   instances.forEach(instance => {
     instance.__mount = newMount;
     instance.__update = newUpdate;
+    instance.__keyedPools.clear();
     instance.__root.innerHTML = '';
     instance.__mount();
     instance.__update();

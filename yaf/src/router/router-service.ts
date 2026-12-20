@@ -1,5 +1,5 @@
-import { ModuleWithProviders, registerModule } from "../core/module";
-import { Constructor } from "../core/types";
+import { ModuleConstructor, ModuleWithProviders, registerModule } from "../core/module";
+import { ComponentConstructor, Constructor } from "../core/types";
 import { RouterLink } from "./router-link";
 import { RouterOutlet } from "./router-outlet";
 import type { MatchedRouteLevel, Route, RouteSnapshot } from "./types";
@@ -10,6 +10,7 @@ export class RouterService {
   private links = new Set<RouterLink>();
   private activeChain: MatchedRouteLevel[] = [];
   private isStarted = false;
+  private navigationId = 0;
   public current: RouteSnapshot = { path: '/', params: {}, query: {} };
 
   public addRoutes(routes: Route[]) {
@@ -68,6 +69,7 @@ export class RouterService {
   }
 
   private async resolveLocation() {
+    const navId = ++this.navigationId;
     const pathname = window.location.pathname;
     const query = Object.fromEntries(new URLSearchParams(window.location.search).entries());
     const chain = this.matchRouteTree(pathname, this.routes);
@@ -93,6 +95,7 @@ export class RouterService {
     for (const level of chain) {
       if (level.route.canActivate) {
         const verdict = await level.route.canActivate(snapshot);
+        if (navId !== this.navigationId) return;
         if (verdict === false) return;
         if (typeof verdict === 'string') {
           await this.navigate(verdict, true);
@@ -101,6 +104,7 @@ export class RouterService {
       }
       if (level.route.loadComponent) {
         await level.route.loadComponent();
+        if (navId !== this.navigationId) return;
       }
     }
 
@@ -108,28 +112,38 @@ export class RouterService {
     const lazyLevel = chain.find(lvl => lvl.route.loadModule && !lvl.route.children);
     if (lazyLevel && lazyLevel.route.loadModule) {
       const modExports = await lazyLevel.route.loadModule();
+      if (navId !== this.navigationId) return;
       const ModOrWrapper: Constructor | ModuleWithProviders | undefined =
-        modExports.default ||
-        Object.values(modExports).find(
-          (exp: any) => exp?.__moduleMeta || (exp?.ngModule && exp?.basePath !== undefined)
-        );
+        (modExports.default as Constructor | ModuleWithProviders | undefined) ||
+        (Object.values(modExports).find((exp: unknown) => {
+          if (typeof exp === 'function') {
+            return Boolean((exp as ModuleConstructor).__moduleMeta);
+          }
+          if (typeof exp === 'object' && exp !== null) {
+            const candidate = exp as Partial<ModuleWithProviders>;
+            return Boolean(candidate.ngModule && candidate.basePath !== undefined);
+          }
+          return false;
+        }) as Constructor | ModuleWithProviders | undefined);
 
       if (ModOrWrapper) {
         const rawMod = 'ngModule' in ModOrWrapper ? ModOrWrapper.ngModule : ModOrWrapper;
         const extraBase = 'ngModule' in ModOrWrapper ? ModOrWrapper.basePath || '' : '';
         const prefix = this.joinPaths(lazyLevel.route.path, extraBase);
 
-        const subMeta = (rawMod as any).__moduleMeta;
-        const prefixedRoutes: Route[] = (subMeta.routes || []).map((r: Route) => ({
-          ...r,
-          path: this.joinPaths(prefix, r.path)
-        }));
-        subMeta.routes = [];
-        registerModule(ModOrWrapper);
-        this.routes.push(...prefixedRoutes);
-        lazyLevel.route.loadModule = undefined;
-        await this.resolveLocation();
-        return;
+        const subMeta = (rawMod as ModuleConstructor).__moduleMeta;
+        if (subMeta) {
+          const prefixedRoutes: Route[] = (subMeta.routes || []).map((r: Route) => ({
+            ...r,
+            path: this.joinPaths(prefix, r.path)
+          }));
+          subMeta.routes = [];
+          registerModule(ModOrWrapper);
+          this.routes.push(...prefixedRoutes);
+          lazyLevel.route.loadModule = undefined;
+          await this.resolveLocation();
+          return;
+        }
       }
     }
 
@@ -151,7 +165,8 @@ export class RouterService {
 
       const fullPattern = this.joinPaths(parentPath, route.path);
       const paramNames: string[] = [];
-      const regexStr = fullPattern.replace(/:([a-zA-Z0-9_]+)/g, (_, name) => {
+      const escapedPattern = fullPattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regexStr = escapedPattern.replace(/:([a-zA-Z0-9_]+)/g, (_, name) => {
         paramNames.push(name);
         return '([^/]+)';
       });
@@ -192,7 +207,7 @@ export class RouterService {
   private renderOutlet(outlet: RouterOutlet) {
     const level = this.activeChain[outlet.depth];
     const comp = level?.route.component;
-    const tag = typeof comp === 'function' ? (comp as any).__selector : comp;
+    const tag = typeof comp === 'function' ? (comp as ComponentConstructor).__selector : comp;
 
     if (!tag) {
       outlet.innerHTML = '';

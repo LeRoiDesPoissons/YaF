@@ -6,7 +6,7 @@ export class ComponentFixture<T> {
   constructor(selector: string) {
     this.element = document.createElement(selector);
     document.body.appendChild(this.element);
-    this.componentInstance = (this.element as any).__proxy as T;
+    this.componentInstance = (this.element as HTMLElement & { __proxy: T }).__proxy;
     this.shadowRoot = this.element.shadowRoot!;
   }
 

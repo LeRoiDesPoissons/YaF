@@ -1,1 +1,1 @@
-export type ValidationErrors = Record<string, any> | null;
+export type ValidationErrors = Record<string, unknown> | null;

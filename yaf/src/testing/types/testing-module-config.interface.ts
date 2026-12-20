@@ -1,7 +1,8 @@
+import { ModuleImport } from "../../core/module";
 import { Constructor } from "../../core/types";
 
 export interface TestingModuleConfig {
   declarations?: Constructor[];
-  imports?: any[];
-  providers?: (Constructor | { provide: Constructor; useValue: any })[];
+  imports?: ModuleImport[];
+  providers?: (Constructor | { provide: Constructor; useValue: unknown })[];
 }

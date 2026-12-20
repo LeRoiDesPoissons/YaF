@@ -7,8 +7,8 @@ export interface Route {
   component?: Constructor | string;
   redirectTo?: string;
   pathMatch?: 'full' | 'prefix';     
-  loadComponent?: () => Promise<any>;
-  loadModule?: () => Promise<any>;
+  loadComponent?: () => Promise<unknown>;
+  loadModule?: () => Promise<Record<string, unknown>>;
   canActivate?: (to: RouteSnapshot) => RouteGuardResult;
   children?: Route[];
 }

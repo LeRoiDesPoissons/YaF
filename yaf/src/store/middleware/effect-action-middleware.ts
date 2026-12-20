@@ -1,11 +1,14 @@
-import { Middleware } from "../types";
+import { Action, Dispatch, Middleware } from "../types";
 
-export const effectActionMiddleware: Middleware<any, any> =
+export const effectActionMiddleware: Middleware<unknown, Action> =
   ({ dispatch, getState }) =>
   next =>
   action => {
     if (typeof action === 'function') {
-      return action(dispatch, getState);
+      return (action as (d: Dispatch<unknown, Action>, g: () => unknown) => unknown)(
+        dispatch,
+        getState
+      );
     }
     return next(action);
   };

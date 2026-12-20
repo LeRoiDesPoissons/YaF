@@ -1,9 +1,14 @@
+interface InputHost {
+  [key: symbol]: unknown;
+  __recordInputChange?: (prop: string, prev: unknown, current: unknown) => void;
+}
+
 export function Input() {
-  return function (target: any, propertyKey: string) {
+  return function (target: object, propertyKey: string) {
     const privateKey = Symbol(propertyKey);
     Object.defineProperty(target, propertyKey, {
-      get() { return this[privateKey]; },
-      set(val: any) {
+      get(this: InputHost) { return this[privateKey]; },
+      set(this: InputHost, val: unknown) {
         const prev = this[privateKey];
         if (prev !== val) {
           this[privateKey] = val;

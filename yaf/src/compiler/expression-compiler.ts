@@ -1,13 +1,20 @@
 import * as parser from '@babel/parser';
-import traverseModule from '@babel/traverse';
+import traverseModule, { NodePath } from '@babel/traverse';
 import generateModule from '@babel/generator';
 import * as t from '@babel/types';
 
-const traverse = (traverseModule as any).default || traverseModule;
-const generate = (generateModule as any).default || generateModule;
+type TraverseFn = typeof traverseModule;
+type GenerateFn = typeof generateModule;
+
+const traverse: TraverseFn =
+  (traverseModule as unknown as { default?: TraverseFn }).default ?? traverseModule;
+const generate: GenerateFn =
+  (generateModule as unknown as { default?: GenerateFn }).default ?? generateModule;
 
 const GLOBALS = new Set([
   'Math', 'Date', 'JSON', 'Array', 'Object', 'String', 'Number', 'Boolean',
+  'Error', 'Map', 'Set', 'Promise', 'RegExp', 'Symbol', 'BigInt', 'Intl',
+  'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'encodeURIComponent', 'decodeURIComponent',
   'console', 'window', 'document', 'undefined', 'null', 'true', 'false', 'NaN', 'Infinity'
 ]);
 
@@ -24,11 +31,14 @@ export function compileExpression(expr: string, localVars: string[] = []): strin
   });
 
   traverse(ast, {
-    Identifier(path: any) {
+    Identifier(path: NodePath<t.Identifier>) {
       const name: string = path.node.name;
 
-      // Skip local loop vars (*for item), $event, ctx, and JS globals
-      if (localSet.has(name) || GLOBALS.has(name)) return;
+      // Skip local loop vars (*for item), $event, ctx, JS globals, and lexical bindings (e.g. arrow fn params)
+      if (localSet.has(name) || GLOBALS.has(name) || path.scope.hasBinding(name)) return;
+
+      // Skip binding identifiers themselves (e.g. parameter declarations in arrow functions)
+      if (!path.isReferencedIdentifier()) return;
 
       // Skip property access keys: in `user.name`, rewrite `user` -> `ctx.user`, NOT `.name`
       if (

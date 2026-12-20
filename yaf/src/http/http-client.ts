@@ -257,8 +257,13 @@ export class HttpClient {
       ? setTimeout(() => controller.abort(), config.timeoutMs)
       : undefined;
 
+    const onExternalAbort = () => controller.abort();
     if (config.signal) {
-      config.signal.addEventListener('abort', () => controller.abort(), { once: true });
+      if (config.signal.aborted) {
+        controller.abort();
+      } else {
+        config.signal.addEventListener('abort', onExternalAbort, { once: true });
+      }
     }
 
     try {
@@ -289,6 +294,7 @@ export class HttpClient {
       return data as T;
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
+      config.signal?.removeEventListener('abort', onExternalAbort);
     }
   }
 
@@ -299,7 +305,7 @@ export class HttpClient {
     while (true) {
       try {
         return await this.executeSingleAttempt<T>(initialConfig);
-      } catch (err: any) {
+      } catch (err: unknown) {
         const canRetry = attempt < retryPolicy.count && this.shouldRetry(err, retryPolicy);
         if (!canRetry) {
           throw err;

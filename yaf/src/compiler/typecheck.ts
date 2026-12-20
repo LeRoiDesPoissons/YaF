@@ -1,7 +1,8 @@
 import path from 'path';
 import { Project,ScriptTarget, ModuleResolutionKind } from 'ts-morph';
-import { parseTemplateHTML, ParsedNode } from './html-parser';
+import { parseTemplateHTML } from './html-parser';
 import { compileExpression } from './expression-compiler';
+import { ParsedNode } from './types';
 
 let tsProject: Project | null = null;
 
@@ -106,7 +107,7 @@ export function typeCheckTemplate(
 
   const virtualCode = `
     ${tsCode}
-    function __templateTypeCheck(ctx: ${className}, $event: any) {
+    function __templateTypeCheck(ctx: ${className}, $event: never) {
       ${localDecls}
       ${checks.join('\n')}
     }

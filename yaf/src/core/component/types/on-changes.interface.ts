@@ -1,1 +1,5 @@
-export interface OnChanges { onChanges(changes: Record<string, { prev: any; current: any }>): void; }
+import { SimpleChange } from "./simple-change.interface";
+
+export interface OnChanges {
+  onChanges(changes: Record<string, SimpleChange>): void;
+}

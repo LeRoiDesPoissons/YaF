@@ -4,14 +4,33 @@ import { Plugin } from 'vite';
 import { transformComponentClass } from './class-transformer';
 import { compileTemplate } from './template-compiler';
 import { typeCheckTemplate } from './typecheck';
-import { scanProjectRegistry, validateTemplateTags } from './tag-validator';
+import { validateTemplateTags } from './tag-validator';
+import { scanProjectRegistry } from './scan-project-registry';
+import { ProjectRegistry, YafVitePlugin } from './types';
 
-export function YafPlugin(): Plugin {
-  return {
+export function YafPlugin(): YafVitePlugin {
+  let cachedRegistry: ProjectRegistry | null = null;
+
+  function getRegistry(): ProjectRegistry {
+    if (!cachedRegistry) {
+      const srcRoot = path.resolve(process.cwd(), 'src');
+      cachedRegistry = scanProjectRegistry(srcRoot);
+    }
+    return cachedRegistry;
+  }
+
+  const plugin: Plugin = {
     name: 'vite-plugin-yaf',
     enforce: 'pre',
 
+    buildStart() {
+      cachedRegistry = null;
+    },
+
     handleHotUpdate({ file, server }) {
+      if (file.endsWith('.ts')) {
+        cachedRegistry = null;
+      }
       if (file.endsWith('.component.html') || file.endsWith('.component.scss')) {
         const tsFile = file.replace(/\.(html|scss)$/, '.ts');
         const mod = server.moduleGraph.getModuleById(tsFile);
@@ -46,8 +65,7 @@ export function YafPlugin(): Plugin {
         this.error(typeErrors.join('\n'));
       }
 
-      const srcRoot = path.resolve(process.cwd(), 'src');
-      const registry = scanProjectRegistry(srcRoot);
+      const registry = getRegistry();
       const tagErrors = validateTemplateTags(htmlPath, htmlContent, registry);
       if (tagErrors.length > 0) {
         this.error(tagErrors.join('\n'));
@@ -63,13 +81,21 @@ export function YafPlugin(): Plugin {
         ${styleImport}
         ${transformed.code}
 
+        const __sheet = typeof CSSStyleSheet !== 'undefined' && __styles
+          ? (() => { const s = new CSSStyleSheet(); s.replaceSync(__styles); return s; })()
+          : null;
+
         function __mountFn() {
           const ctx = this.__proxy;
           this._nodes = {};
           if (__styles) {
-            const styleEl = document.createElement('style');
-            styleEl.textContent = __styles;
-            this.__root.appendChild(styleEl);
+            if (__sheet && 'adoptedStyleSheets' in this.__root) {
+              this.__root.adoptedStyleSheets = [__sheet];
+            } else {
+              const styleEl = document.createElement('style');
+              styleEl.textContent = __styles;
+              this.__root.appendChild(styleEl);
+            }
           }
           ${mountCode}
         }
@@ -97,4 +123,6 @@ export function YafPlugin(): Plugin {
       return { code: finalCode, map: null };
     }
   };
+
+  return plugin;
 }

@@ -1,7 +1,7 @@
 import { Router } from "../../router";
-import { Constructor } from "../types";
+import { ComponentConstructor, Constructor } from "../types";
 import { registerModule } from "./helpers";
-import { ModuleMetadata } from "./types";
+import { ModuleConstructor } from "./types";
 
 export function bootstrapModule(
   rootModule: Constructor, 
@@ -9,9 +9,9 @@ export function bootstrapModule(
 ) {
   registerModule(rootModule);
 
-  const meta: ModuleMetadata = (rootModule as any).__moduleMeta;
-  if (meta.bootstrap) {
-    const selector = (meta.bootstrap as any).__selector;
+  const meta = (rootModule as ModuleConstructor).__moduleMeta;
+  if (meta?.bootstrap) {
+    const selector = (meta.bootstrap as ComponentConstructor).__selector;
     const container =
       typeof mountTarget === 'string' ? document.querySelector(mountTarget) : mountTarget;
     if (container && selector) {

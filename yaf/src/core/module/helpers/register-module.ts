@@ -1,7 +1,7 @@
 import { Route, Router } from "../../../router";
 import { Injector } from "../../di";
-import { Constructor } from "../../types";
-import { ModuleImport, ModuleMetadata } from "../types";
+import { ComponentConstructor, Constructor } from "../../types";
+import { ModuleConstructor, ModuleImport } from "../types";
 
 const registeredModules = new Set<Constructor>();
 
@@ -15,7 +15,7 @@ export function registerModule(modOrWrapper: ModuleImport, inheritedBasePath = '
   if (registeredModules.has(moduleClass)) return;
   registeredModules.add(moduleClass);
 
-  const meta: ModuleMetadata | undefined = (moduleClass as any).__moduleMeta;
+  const meta = (moduleClass as ModuleConstructor).__moduleMeta;
   if (!meta) {
     throw new Error(`[YaF] ${moduleClass.name} is not decorated with @Module()`);
   }
@@ -28,7 +28,7 @@ export function registerModule(modOrWrapper: ModuleImport, inheritedBasePath = '
 
   // 3. Validate declared components
   meta.declarations?.forEach(comp => {
-    const selector = (comp as any).__selector;
+    const selector = (comp as ComponentConstructor).__selector;
     if (!selector) {
       throw new Error(
         `[YaF] ${comp.name} is declared in ${moduleClass.name} but missing @Component()`

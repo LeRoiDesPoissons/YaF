@@ -12,11 +12,11 @@ export class FormGroup<T extends ControlsMap = ControlsMap> {
   }
 
   public get value(): FormGroupValue<T> {
-    const result: any = {};
+    const result: Record<string, unknown> = {};
     for (const [key, ctrl] of Object.entries(this.controls)) {
       result[key] = ctrl.value;
     }
-    return result;
+    return result as FormGroupValue<T>;
   }
 
   public get valid(): boolean {
@@ -44,8 +44,13 @@ export class FormGroup<T extends ControlsMap = ControlsMap> {
   }
 
   public reset(values: Partial<FormGroupValue<T>> = {}) {
+    const record = values as Record<string, never>;
     for (const [key, ctrl] of Object.entries(this.controls)) {
-      ctrl.reset((values as any)[key] ?? '');
+      if (key in values) {
+        ctrl.reset(record[key]);
+      } else {
+        ctrl.reset();
+      }
     }
   }
 

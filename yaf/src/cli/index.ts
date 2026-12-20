@@ -190,7 +190,7 @@ import { Store, thunkMiddleware } from 'yaf/store';
 
 export interface ${pascalName}State {}
 
-function ${reducerName}(state: ${pascalName}State, action: any): ${pascalName}State {
+function ${reducerName}(state: ${pascalName}State, action: Action): ${pascalName}State {
   switch (action.type) {
     default:
       return state;
@@ -198,7 +198,7 @@ function ${reducerName}(state: ${pascalName}State, action: any): ${pascalName}St
 }
 
 @Injectable()
-export class ${pascalName}Store extends Store<${pascalName}State, any> {
+export class ${pascalName}Store extends Store<${pascalName}State, Action> {
   constructor() {
     super(${reducerName}, {}, [thunkMiddleware]);
   }
@@ -319,7 +319,7 @@ import { Store, thunkMiddleware } from 'yaf/store';
 
 export interface ${pascalName}State {}
 
-function ${reducerName}(state: ${pascalName}State, action: any): ${pascalName}State {
+function ${reducerName}(state: ${pascalName}State, action: Action): ${pascalName}State {
   switch (action.type) {
     default:
       return state;
@@ -327,7 +327,7 @@ function ${reducerName}(state: ${pascalName}State, action: any): ${pascalName}St
 }
 
 @Injectable()
-export class ${pascalName}Store extends Store<${pascalName}State, any> {
+export class ${pascalName}Store extends Store<${pascalName}State, Action> {
   constructor() {
     super(${reducerName}, {}, [thunkMiddleware]);
   }

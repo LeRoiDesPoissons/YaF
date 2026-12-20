@@ -1,24 +1,16 @@
 import * as parser from '@babel/parser';
-import traverseModule from '@babel/traverse';
+import traverseModule, { NodePath } from '@babel/traverse';
 import generateModule from '@babel/generator';
 import * as t from '@babel/types';
+import { ComponentMeta, TransformResult } from './types';
 
-const traverse = (traverseModule as any).default || traverseModule;
-const generate = (generateModule as any).default || generateModule;
+type TraverseFn = typeof traverseModule;
+type GenerateFn = typeof generateModule;
 
-export interface ComponentMeta {
-  selector?: string;
-  templateUrl?: string;
-  styleUrl?: string;
-}
-
-export interface TransformResult {
-  isComponent: boolean;
-  hasInjectable: boolean;
-  className: string;
-  meta: ComponentMeta;
-  code: string;
-}
+const traverse: TraverseFn =
+  (traverseModule as unknown as { default?: TraverseFn }).default ?? traverseModule;
+const generate: GenerateFn =
+  (generateModule as unknown as { default?: GenerateFn }).default ?? generateModule;
 
 export function transformComponentClass(sourceCode: string): TransformResult {
   const ast = parser.parse(sourceCode, {
@@ -32,12 +24,12 @@ export function transformComponentClass(sourceCode: string): TransformResult {
   let hasInjectable = false;
 
   traverse(ast, {
-    ClassDeclaration(classPath: any) {
+    ClassDeclaration(classPath: NodePath<t.ClassDeclaration>) {
       const decorators = classPath.node.decorators;
       if (!decorators) return;
 
       const injDec = decorators.find(
-        (d: any) =>
+        (d: t.Decorator) =>
           t.isCallExpression(d.expression) &&
           t.isIdentifier(d.expression.callee, { name: 'Injectable' })
       );
@@ -47,7 +39,7 @@ export function transformComponentClass(sourceCode: string): TransformResult {
       }
 
       const compDec = decorators.find(
-        (d: any) =>
+        (d: t.Decorator) =>
           t.isCallExpression(d.expression) &&
           t.isIdentifier(d.expression.callee, { name: 'Component' })
       );
@@ -63,11 +55,14 @@ export function transformComponentClass(sourceCode: string): TransformResult {
             t.isIdentifier(prop.key) &&
             t.isStringLiteral(prop.value)
           ) {
-            (meta as any)[prop.key.name] = prop.value.value;
+            const key = prop.key.name;
+            if (key === 'selector' || key === 'templateUrl' || key === 'styleUrl') {
+              meta[key] = prop.value.value;
+            }
           }
         });
 
-        classPath.node.decorators = decorators.filter((d: any) => d !== compDec);
+        classPath.node.decorators = decorators.filter((d: t.Decorator) => d !== compDec);
         classPath.node.superClass = t.identifier('BaseComponent');
         injectConstructorDeps(classPath, true);
       }
@@ -83,16 +78,16 @@ export function transformComponentClass(sourceCode: string): TransformResult {
   };
 }
 
-function injectConstructorDeps(classPath: any, isComponent: boolean) {
+function injectConstructorDeps(classPath: NodePath<t.ClassDeclaration>, isComponent: boolean) {
   const ctor = classPath.node.body.body.find(
-    (m: any): m is t.ClassMethod => t.isClassMethod(m) && m.kind === 'constructor'
+    (m): m is t.ClassMethod => t.isClassMethod(m) && m.kind === 'constructor'
   );
   if (!ctor) return;
 
   const paramTypes: t.Identifier[] = [];
   const paramNames: string[] = [];
 
-  ctor.params.forEach((param: any) => {
+  ctor.params.forEach(param => {
     const actualParam = t.isTSParameterProperty(param) ? param.parameter : param;
     if (
       t.isIdentifier(actualParam) &&
@@ -121,7 +116,7 @@ function injectConstructorDeps(classPath: any, isComponent: boolean) {
 
   if (isComponent) {
     const hasSuper = ctor.body.body.some(
-      (stmt: any) =>
+      stmt =>
         t.isExpressionStatement(stmt) &&
         t.isCallExpression(stmt.expression) &&
         t.isSuper(stmt.expression.callee)
@@ -145,7 +140,7 @@ function injectConstructorDeps(classPath: any, isComponent: boolean) {
   );
 
   const superIdx = ctor.body.body.findIndex(
-    (stmt: any) =>
+    stmt =>
       t.isExpressionStatement(stmt) &&
       t.isCallExpression(stmt.expression) &&
       t.isSuper(stmt.expression.callee)

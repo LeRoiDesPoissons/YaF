@@ -1,8 +1,8 @@
-import { EffectAction } from "../types";
+import { Dispatch, EffectAction } from "../types";
 
-export function createEffectAction<Arg, Returned, S = any>(
+export function createEffectAction<Arg, Returned, S = unknown>(
   typePrefix: string,
-  payloadCreator: (arg: Arg, api: { getState: () => S; dispatch: any }) => Promise<Returned>
+  payloadCreator: (arg: Arg, api: { getState: () => S; dispatch: Dispatch<S> }) => Promise<Returned>
 ) {
   const pendingType = `${typePrefix}/pending` as const;
   const fulfilledType = `${typePrefix}/fulfilled` as const;
@@ -15,8 +15,9 @@ export function createEffectAction<Arg, Returned, S = any>(
         const result = await payloadCreator(arg, { getState, dispatch });
         dispatch({ type: fulfilledType, payload: result });
         return result;
-      } catch (err: any) {
-        dispatch({ type: rejectedType, payload: err?.message || String(err) });
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        dispatch({ type: rejectedType, payload: message });
         throw err;
       }
     };

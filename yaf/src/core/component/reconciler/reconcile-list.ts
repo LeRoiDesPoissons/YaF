@@ -1,18 +1,21 @@
+import { KeyedPoolEntry } from "../types";
+
 export function __reconcileList<T>(
-  pools: Map<string, Map<any, { el: HTMLElement; update: (item: T) => void }>>,
+  pools: Map<string, Map<unknown, KeyedPoolEntry>>,
   poolId: string,
   anchor: Comment,
   items: T[],
-  keyFn: (item: T) => any,
-  createFn: (item: T) => { el: HTMLElement; update: (item: T) => void }
+  keyFn: (item: T) => unknown,
+  createFn: (item: T) => KeyedPoolEntry<T>
 ) {
-  let pool = pools.get(poolId);
+  let pool = pools.get(poolId) as Map<unknown, KeyedPoolEntry<T>> | undefined;
   if (!pool) {
     pool = new Map();
-    pools.set(poolId, pool);
+    pools.set(poolId, pool as Map<unknown, KeyedPoolEntry>);
   }
 
-  const nextKeys = new Set(items.map(keyFn));
+  const keys = items.map(keyFn);
+  const nextKeys = new Set(keys);
 
   for (const [key, entry] of pool.entries()) {
     if (!nextKeys.has(key)) {
@@ -22,8 +25,9 @@ export function __reconcileList<T>(
   }
 
   let prevNode: ChildNode = anchor;
-  for (const item of items) {
-    const key = keyFn(item);
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const key = keys[i];
     let entry = pool.get(key);
 
     if (!entry) {

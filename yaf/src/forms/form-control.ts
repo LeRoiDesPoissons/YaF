@@ -1,7 +1,8 @@
 import { ValidatorFn, ValidationErrors } from "./types";
 
-export class FormControl<T = any> {
+export class FormControl<T = unknown> {
   private _value: T;
+  private readonly _initialValue: T;
   private _validators: ValidatorFn[];
   private _listeners = new Set<(val: T) => void>();
 
@@ -11,6 +12,7 @@ export class FormControl<T = any> {
 
   constructor(initialValue: T, validators: ValidatorFn[] = []) {
     this._value = initialValue;
+    this._initialValue = initialValue;
     this._validators = validators;
     this.validate();
   }
@@ -46,7 +48,7 @@ export class FormControl<T = any> {
     this.touched = true;
   }
 
-  public reset(value: T) {
+  public reset(value: T = this._initialValue) {
     this._value = value;
     this.dirty = false;
     this.touched = false;
@@ -60,7 +62,7 @@ export class FormControl<T = any> {
   }
 
   private validate() {
-    let merged: Record<string, any> | null = null;
+    let merged: Record<string, unknown> | null = null;
     for (const validator of this._validators) {
       const err = validator(this._value);
       if (err) {

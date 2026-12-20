@@ -1,8 +1,13 @@
+interface WatchTarget {
+  __watchers?: Map<string, string[]>;
+}
+
 export function Watch(propName: string) {
-  return function (target: any, methodKey: string) {
-    target.__watchers = target.__watchers || new Map<string, string[]>();
-    const list = target.__watchers.get(propName) || [];
+  return function (target: object, methodKey: string) {
+    const watchTarget = target as WatchTarget;
+    watchTarget.__watchers = watchTarget.__watchers || new Map<string, string[]>();
+    const list = watchTarget.__watchers.get(propName) || [];
     list.push(methodKey);
-    target.__watchers.set(propName, list);
+    watchTarget.__watchers.set(propName, list);
   };
 }

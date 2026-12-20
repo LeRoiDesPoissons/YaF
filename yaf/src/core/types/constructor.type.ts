@@ -1,1 +1,1 @@
-export type Constructor<T = any> = new (...args: any[]) => T;
+export type Constructor<T = unknown> = new (...args: never[]) => T;

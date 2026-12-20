@@ -1,10 +1,9 @@
-import { BaseComponent } from "../core";
-import { Action, Dispatch, Listener, Reducer, Middleware, EffectAction } from "./types";
+import { Action, ConnectableComponent, Dispatch, Listener, Reducer, Middleware, EffectAction, NextDispatch } from "./types";
 
 export class Store<S, A extends Action = Action> {
   private state: S;
   private listeners = new Set<Listener<S>>();
-  private dispatchFn: (action: any) => any;
+  private dispatchFn: NextDispatch;
 
   constructor(
     private reducer: Reducer<S, A>,
@@ -13,9 +12,9 @@ export class Store<S, A extends Action = Action> {
   ) {
     this.state = initialState;
 
-    const baseDispatch = (action: A) => {
+    const baseDispatch: NextDispatch = (action: unknown) => {
       const prevState = this.state;
-      const nextState = this.reducer(prevState, action);
+      const nextState = this.reducer(prevState, action as A);
 
       if (nextState !== prevState) {
         this.state = nextState;
@@ -30,7 +29,7 @@ export class Store<S, A extends Action = Action> {
     };
 
     const chain = middlewares.map(mw => mw(api));
-    this.dispatchFn = chain.reduceRight<(action: any) => any>(
+    this.dispatchFn = chain.reduceRight<NextDispatch>(
       (next, mw) => mw(next),
       baseDispatch
     );
@@ -41,7 +40,7 @@ export class Store<S, A extends Action = Action> {
   }
 
   public dispatch<R = void>(action: A | EffectAction<R, S, A>): R {
-    return this.dispatchFn(action);
+    return this.dispatchFn(action) as R;
   }
 
   public select<T>(selector: (state: S) => T, callback: (slice: T) => void): () => void {
@@ -62,14 +61,17 @@ export class Store<S, A extends Action = Action> {
     return () => this.listeners.delete(listener);
   }
 
-  public connect(component: any): () => void {
+  public connect(component: object): () => void {
+    const target = component as ConnectableComponent;
     const unsubscribe = this.subscribe(() => {
-      component.__triggerUpdate?.();
+      target.__triggerUpdate?.();
     });
 
-    if (typeof component.disconnectedCallback === 'function') {
-      const origDisconnected = component.disconnectedCallback.bind(component);
-      component.disconnectedCallback = () => {
+    if (typeof target.__registerCleanup === 'function') {
+      target.__registerCleanup(unsubscribe);
+    } else if (typeof target.disconnectedCallback === 'function') {
+      const origDisconnected = target.disconnectedCallback.bind(target);
+      target.disconnectedCallback = () => {
         unsubscribe();
         origDisconnected();
       };

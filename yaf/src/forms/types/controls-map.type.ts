@@ -1,3 +1,3 @@
-import { FormControl } from "../form-control";
+import { AbstractFormControl } from "./abstract-form-control.interface";
 
-export type ControlsMap = Record<string, FormControl<any>>;
+export type ControlsMap = Record<string, AbstractFormControl>;
