@@ -1,6 +1,6 @@
 import { Router } from "./router";
 
-// <router-link to="/todos/1">View Todo</router-link>
+
 export class RouterLink extends HTMLElement {
   static get observedAttributes() { return ['to']; }
   private anchor: HTMLAnchorElement;

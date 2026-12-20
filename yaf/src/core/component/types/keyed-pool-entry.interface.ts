@@ -1,4 +1,4 @@
 export interface KeyedPoolEntry<T = never> {
   el: HTMLElement;
-  update: (item: T) => void;
+  update: (item: T, index: number) => void;
 }

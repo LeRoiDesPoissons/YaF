@@ -30,7 +30,7 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
       continue;
     }
 
-    // Closing tag: </tagName>
+
     if (cleaned[i + 1] === '/') {
       const closeEnd = cleaned.indexOf('>', i + 2);
       if (closeEnd === -1) break;
@@ -39,13 +39,13 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
       continue;
     }
 
-    // Opening tag: <tagName ...>
+
     let j = i + 1;
     while (j < len && /[a-zA-Z0-9-]/.test(cleaned[j])) j++;
     const tagName = cleaned.slice(i + 1, j).toLowerCase();
 
     if (!tagName) {
-      // Stray '<' treated as text
+
       stack[stack.length - 1].children.push({ type: 'text', text: '<' });
       i++;
       continue;
@@ -68,7 +68,7 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
         break;
       }
 
-      // Parse attribute name
+
       const nameStart = j;
       while (j < len && !/[\s=/>]/.test(cleaned[j])) j++;
       const attrName = cleaned.slice(nameStart, j);
@@ -84,7 +84,7 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
           const valStart = j;
           while (j < len && cleaned[j] !== quote) j++;
           attrVal = cleaned.slice(valStart, j);
-          if (j < len) j++; // skip closing quote
+          if (j < len) j++; 
         } else {
           const valStart = j;
           while (j < len && !/[\s>]/.test(cleaned[j])) j++;

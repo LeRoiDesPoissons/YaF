@@ -20,13 +20,15 @@ export function registerModule(modOrWrapper: ModuleImport, inheritedBasePath = '
     throw new Error(`[YaF] ${moduleClass.name} is not decorated with @Module()`);
   }
 
-  // 1. Recursively register imported sub-modules, passing down the basePath
   meta.imports?.forEach(importedMod => registerModule(importedMod, effectiveBasePath));
 
-  // 2. Register providers
-  meta.providers?.forEach(provider => Injector.resolve(provider));
+  meta.providers?.forEach(provider => {
+    Injector.registerProvider(provider);
+    if (typeof provider === 'function') {
+      Injector.resolve(provider);
+    }
+  });
 
-  // 3. Validate declared components
   meta.declarations?.forEach(comp => {
     const selector = (comp as ComponentConstructor).__selector;
     if (!selector) {
@@ -36,7 +38,6 @@ export function registerModule(modOrWrapper: ModuleImport, inheritedBasePath = '
     }
   });
 
-  // 4. Register module routes prefixed with `effectiveBasePath`
   if (meta.routes && meta.routes.length > 0) {
     const prefixedRoutes = prefixRoutes(meta.routes, effectiveBasePath);
     Router.addRoutes(prefixedRoutes);

@@ -1,11 +1,14 @@
 import { EventEmitter } from "./helpers/event-emitter";
 import { hmrRegistry } from "./hmr";
+import { reactiveContext } from "../reactivity/reactive-context";
 import { scheduleUpdate } from "./scheduler";
 import { KeyedPoolEntry, OnInit, OnDestroy, OnChanges, SimpleChange } from "./types";
 
 interface ComponentInternal extends BaseComponent {
   __watchers?: Map<string, string[]>;
   __outputs?: string[];
+  __hostBindings?: Map<string, string>;
+  __hostListeners?: Array<{ eventName: string; methodKey: string }>;
   [key: string]: unknown;
 }
 
@@ -148,8 +151,23 @@ export abstract class BaseComponent extends HTMLElement {
       (this.__proxy as Partial<OnInit>).onInit?.();
     }
 
+    const hostListeners = (this as unknown as ComponentInternal).__hostListeners;
+    if (hostListeners) {
+      const proxyRecord = this.__proxy as unknown as Record<string, unknown>;
+      for (const { eventName, methodKey } of hostListeners) {
+        const listener = (event: Event) => {
+          const fn = proxyRecord[methodKey];
+          if (typeof fn === 'function') {
+            (fn as (e: Event) => void).call(this.__proxy, event);
+          }
+        };
+        this.addEventListener(eventName, listener);
+        this.__registerCleanup(() => this.removeEventListener(eventName, listener));
+      }
+    }
+
     this.__flushChanges();
-    this.__update();
+    this.__runReactiveUpdate();
   }
 
   public disconnectedCallback() {
@@ -161,7 +179,40 @@ export abstract class BaseComponent extends HTMLElement {
 
   public __runUpdateCycle() {
     this.__flushChanges();
-    this.__update();
+    this.__runReactiveUpdate();
+  }
+
+  private __runReactiveUpdate() {
+    reactiveContext.runWith(this.__triggerUpdate, () => {
+      this.__applyHostBindings();
+      this.__update();
+    });
+  }
+
+  private __applyHostBindings() {
+    const bindings = (this as unknown as ComponentInternal).__hostBindings;
+    if (!bindings) return;
+    const proxyRecord = this.__proxy as unknown as Record<string, unknown>;
+    const hostRecord = this as unknown as Record<string, unknown>;
+
+    for (const [propKey, hostTarget] of bindings.entries()) {
+      const value = proxyRecord[propKey];
+      if (hostTarget.startsWith('class.')) {
+        this.classList.toggle(hostTarget.slice(6), Boolean(value));
+      } else if (hostTarget.startsWith('attr.')) {
+        const attrName = hostTarget.slice(5);
+        if (value === null || value === undefined || value === false) {
+          this.removeAttribute(attrName);
+        } else {
+          this.setAttribute(attrName, value === true ? '' : String(value));
+        }
+      } else if (hostTarget.startsWith('style.')) {
+        const styleProp = hostTarget.slice(6);
+        this.style.setProperty(styleProp, value == null ? '' : String(value));
+      } else {
+        hostRecord[hostTarget] = value;
+      }
+    }
   }
 
   private __flushChanges() {

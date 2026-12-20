@@ -38,13 +38,13 @@ Include libs to support features.
 
 ### 2. Configure vite.config.ts
 
-Add YafPLugin() to your Vite configuration:
+Add `YafPlugin()` to your Vite configuration:
 ```typescript
 import { defineConfig } from 'vite';
-import { YafPLugin } from 'yaf/vite';
+import { YafPlugin } from 'yaf/vite';
 
 export default defineConfig({
-  plugins: [YafPLugin()],
+  plugins: [YafPlugin()],
   optimizeDeps: {
     exclude: ['yaf']
   }
@@ -55,26 +55,20 @@ export default defineConfig({
 
 Sub-package	Purpose
 #### yaf/core
-  - @Component
-  - @Module
-  - @Injectable
-  - @Input
-  - @Output
-  - @Watch
-  - EventEmitter
-  - BootstrapModule
-  - CreateFeatureModule
-  - Lifecycle interfaces (OnInit, OnChanges, OnDestroy)
-  - And <slot> content projection.
+  - `@Component`, `@Module`, `@Injectable`, `@Pipe`
+  - `@Input`, `@Output`, `@Watch`, `@HostBinding`, `@HostListener`
+  - `EventEmitter`, `bootstrapModule`, `createFeatureModule`
+  - `InjectionToken`, `DIContainer`, and `useValue` / `useClass` / `useFactory` providers
+  - Fine-grained reactivity: `signal()`, `computed()`, `effect()`, `resource()`
+  - Built-in pipes: `uppercase`, `lowercase`, `json`, `currency`, `date`
+  - Lifecycle interfaces (`OnInit`, `OnChanges`, `OnDestroy`)
+  - Native `<slot>` content projection
 #### yaf/router
-  - Router
-  - Router-outlet
-  - Router-link
-  - Nested child routes
-  - Dynamic :params 
-  - RedirectTo
-  - CanActivate route guards
-  - And lazy loading (loadModule, loadComponent)
+  - `Router`, `<router-outlet>`, `<router-link>`
+  - Nested child routes, dynamic `:params`, `redirectTo`, `title`, scroll restoration
+  - `canActivate` & `canDeactivate` route guards, `resolve` data resolvers
+  - `Router.subscribe()` reactive route snapshots
+  - Lazy loading (`loadModule`, `loadComponent`)
 #### yaf/store
   - Redux-style Store
   - CreateStore
@@ -114,25 +108,50 @@ Components pair a TypeScript class with external .html and .scss files scoped au
 
 #### Template Syntax
 
-- Text Interpolation: {{ username }} or expressions like {{ items.length > 0 ? items.length : 'None' }}
-- Event Binding: @click="notifyParent" or @selectUser="onSelect($event)"
-- Property Binding: [username]="currentUser.name"
-- Two-Way Binding: [(value)]="draftText"
-- Reactive Form Binding: [formControl]="form.controls.title"
-- Class & Style Bindings: [class.active]="isSelected" and [style.color]="statusColor"
-- Conditionals: *if="!isLoading && user" narrows nullable types during template type-checking and skips evaluating child bindings when falsy.
-- Keyed Loops: *for="item of items; trackBy: item.id"
+- Text Interpolation: `{{ username }}` or expressions like `{{ items.length > 0 ? items.length : 'None' }}`
+- Pipes: `{{ title | uppercase }}`, `{{ price | currency:'EUR' }}`, or custom `@Pipe({ name: 'myPipe' })`
+- Event Binding: `@click="notifyParent"` or `@selectUser="onSelect($event)"`
+- Property Binding: `[username]="currentUser.name"`
+- Two-Way Binding: `[(value)]="draftText"` or `[(checked)]="isDone"`
+- Reactive Form Binding: `[formControl]="form.controls.title"`
+- Class & Style Bindings: `[class.active]="isSelected"` and `[style.color]="statusColor"`
+- Host Bindings & Listeners: `@HostBinding('class.active')`, `@HostBinding('attr.disabled')`, `@HostListener('click')`
+- Conditionals: `*if="!isLoading && user"` with optional adjacent `*else` sibling
+- Keyed Loops: `*for="item of items; index as i; trackBy: item.id"`
 
-### 2. Routing (yaf/router)
+### 2. Reactivity & Dependency Injection (yaf/core)
 
-Supports nested outlets, dynamic :params, redirectTo, canActivate guards, and feature module sub-routes via forChild('/prefix'):
+Alongside Proxy reactivity on component properties, you can use fine-grained signals and async resources:
+```typescript
+const count = signal(0);
+const doubled = computed(() => count() * 2);
+const users = resource((signal) => http.get<User[]>('/users', { signal }));
+```
+
+Register custom tokens and providers in `@Module({ providers: [...] })` or child injectors:
+```typescript
+const API_URL = new InjectionToken<string>('API_URL');
+
+@Module({
+  providers: [
+    { provide: API_URL, useValue: 'https://api.example.com' }
+  ]
+})
+export class AppModule {}
+```
+
+### 3. Routing (yaf/router)
+
+Supports nested outlets, dynamic `:params`, `redirectTo`, `title`, `canActivate`, `canDeactivate`, `resolve`, scroll restoration, `Router.subscribe()`, and feature module sub-routes via `forChild('/prefix')`:
 ```typescript
 const routes = [
   { path: '', redirectTo: '/', pathMatch: 'full' },
   {
     path: '/:id',
+    title: 'Task Detail',
     component: TaskDetailComponent,
-    canActivate: (to) => /^\d+$/.test(to.params.id) || '/'
+    canActivate: (to) => /^\d+$/.test(to.params.id) || '/',
+    resolve: { task: (to) => api.getTask(to.params.id) }
   }
 ];
 ```

@@ -9,7 +9,7 @@ export class TestBedService {
   configureTestingModule(config: TestingModuleConfig) {
     this.reset();
 
-    // Register mock providers before module resolution
+
     const standardProviders: Constructor[] = [];
     for (const provider of config.providers || []) {
       if (typeof provider === 'object' && 'provide' in provider) {

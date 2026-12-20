@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { YafPlugin } from 'yaf/vite';
 
 export default defineConfig({
@@ -16,6 +16,11 @@ export default defineConfig({
     }
   },
   test: {
-    environment: 'happy-dom'
+    environment: 'happy-dom',
+    server: {
+      deps: {
+        inline: ['yaf']
+      }
+    }
   }
 });

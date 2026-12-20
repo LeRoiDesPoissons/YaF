@@ -67,9 +67,9 @@ export function typeCheckTemplate(
         const [loopPart, trackPart] = forAttr.split(';').map(s => s.trim());
         const [itemVar, listExpr] = loopPart.split(' of ').map(s => s.trim());
         const compiledList = compileExpression(listExpr, locals.map(l => l.name));
-        
+
         checks.push(compiledList);
-        
+
         const localVarEntry: LocalVar = { name: itemVar, listExpr: compiledList };
         nextLocals.push(localVarEntry);
         allCollectedLocals.push(localVarEntry);
@@ -86,7 +86,7 @@ export function typeCheckTemplate(
         if (attr.startsWith('[') || attr === '*if') {
           checks.push(resolveExpr(val, nextLocals));
         } else if (attr.startsWith('@')) {
-          // <-- Replace the old `if (val.includes('(') ... else { ... ($event) }` block with this:
+
           checks.push(compileExpression(val, nextLocals.map(l => l.name)));
         }
       }
@@ -107,6 +107,7 @@ export function typeCheckTemplate(
 
   const virtualCode = `
     ${tsCode}
+    declare function __pipe(name: string, value: unknown, ...args: unknown[]): unknown;
     function __templateTypeCheck(ctx: ${className}, $event: never) {
       ${localDecls}
       ${checks.join('\n')}

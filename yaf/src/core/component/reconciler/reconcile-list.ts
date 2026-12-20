@@ -5,8 +5,8 @@ export function __reconcileList<T>(
   poolId: string,
   anchor: Comment,
   items: T[],
-  keyFn: (item: T) => unknown,
-  createFn: (item: T) => KeyedPoolEntry<T>
+  keyFn: (item: T, index: number) => unknown,
+  createFn: (item: T, index: number) => KeyedPoolEntry<T>
 ) {
   let pool = pools.get(poolId) as Map<unknown, KeyedPoolEntry<T>> | undefined;
   if (!pool) {
@@ -31,10 +31,10 @@ export function __reconcileList<T>(
     let entry = pool.get(key);
 
     if (!entry) {
-      entry = createFn(item);
+      entry = createFn(item, i);
       pool.set(key, entry);
     }
-    entry.update(item);
+    entry.update(item, i);
 
     if (prevNode.nextSibling !== entry.el) {
       prevNode.parentNode?.insertBefore(entry.el, prevNode.nextSibling);

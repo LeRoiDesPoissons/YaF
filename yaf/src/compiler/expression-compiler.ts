@@ -18,13 +18,88 @@ const GLOBALS = new Set([
   'console', 'window', 'document', 'undefined', 'null', 'true', 'false', 'NaN', 'Infinity'
 ]);
 
+function splitPipes(expr: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  let depth = 0;
+  let quote: string | null = null;
+
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) {
+      current += ch;
+      if (ch === quote && expr[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === '(' || ch === '[' || ch === '{') depth++;
+    else if (ch === ')' || ch === ']' || ch === '}') depth--;
+
+    if (ch === '|' && depth === 0 && expr[i + 1] !== '|' && expr[i - 1] !== '|') {
+      parts.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  parts.push(current.trim());
+  return parts;
+}
+
+function splitPipeArgs(segment: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  let depth = 0;
+  let quote: string | null = null;
+
+  for (let i = 0; i < segment.length; i++) {
+    const ch = segment[i];
+    if (quote) {
+      current += ch;
+      if (ch === quote && segment[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === '(' || ch === '[' || ch === '{') depth++;
+    else if (ch === ')' || ch === ']' || ch === '}') depth--;
+
+    if (ch === ':' && depth === 0) {
+      parts.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  parts.push(current.trim());
+  return parts;
+}
+
 export function compileExpression(expr: string, localVars: string[] = []): string {
   const trimmed = expr.trim();
   if (!trimmed) return '';
 
-  const localSet = new Set([...localVars, '$event', 'ctx']);
+  const pipeSegments = splitPipes(trimmed);
+  if (pipeSegments.length > 1) {
+    let result = compileExpression(pipeSegments[0], localVars);
+    for (let i = 1; i < pipeSegments.length; i++) {
+      const [pipeName, ...rawArgs] = splitPipeArgs(pipeSegments[i]);
+      const compiledArgs = rawArgs.map(arg => compileExpression(arg, localVars));
+      const argsList = [result, ...compiledArgs].join(', ');
+      result = `__pipe(${JSON.stringify(pipeName)}, ${argsList})`;
+    }
+    return result;
+  }
 
-  // Parse as an expression by wrapping in parentheses
+  const localSet = new Set([...localVars, '$event', 'ctx', '__pipe']);
+
   const ast = parser.parse(`(${trimmed})`, {
     sourceType: 'module',
     plugins: ['typescript']
@@ -34,13 +109,10 @@ export function compileExpression(expr: string, localVars: string[] = []): strin
     Identifier(path: NodePath<t.Identifier>) {
       const name: string = path.node.name;
 
-      // Skip local loop vars (*for item), $event, ctx, JS globals, and lexical bindings (e.g. arrow fn params)
       if (localSet.has(name) || GLOBALS.has(name) || path.scope.hasBinding(name)) return;
 
-      // Skip binding identifiers themselves (e.g. parameter declarations in arrow functions)
       if (!path.isReferencedIdentifier()) return;
 
-      // Skip property access keys: in `user.name`, rewrite `user` -> `ctx.user`, NOT `.name`
       if (
         path.parentPath.isMemberExpression() &&
         path.parentPath.node.property === path.node &&
@@ -49,7 +121,6 @@ export function compileExpression(expr: string, localVars: string[] = []): strin
         return;
       }
 
-      // Skip object literal keys: `{ active: isActive }` -> `{ active: ctx.isActive }`
       if (
         path.parentPath.isObjectProperty() &&
         path.parentPath.node.key === path.node &&
@@ -58,7 +129,6 @@ export function compileExpression(expr: string, localVars: string[] = []): strin
         return;
       }
 
-      // Rewrite `foo` -> `ctx.foo`
       path.replaceWith(t.memberExpression(t.identifier('ctx'), t.identifier(name)));
       path.skip();
     }

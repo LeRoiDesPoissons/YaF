@@ -77,7 +77,8 @@ export function YafPlugin(): YafVitePlugin {
         : `const __styles = '';`;
 
       const finalCode = `
-        import { BaseComponent, __hmrUpdate, __reconcileList, Injector as __Injector } from 'yaf/core';
+        import { BaseComponent, __hmrUpdate, __reconcileList, Injector as __Injector, pipeRegistry as __pipeRegistry } from 'yaf/core';
+        const __pipe = (name: string, val: unknown, ...args: unknown[]) => __pipeRegistry.transform(name, val, ...args);
         ${styleImport}
         ${transformed.code}
 

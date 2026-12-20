@@ -17,6 +17,7 @@ yaf g component shared/modal       # Creates .ts, .html, .scss & adds to declara
 yaf g service core/auth            # Creates @Injectable() service & adds to providers
 yaf g store tasks/tasks            # Creates Redux Store & adds to providers
 yaf g module admin                 # Creates a feature @Module() with forChild()
+yaf check                          # Validates & typechecks all component templates
 ```
 
 ### Manual Installation & Setup
@@ -41,7 +42,7 @@ yaf g module admin                 # Creates a feature @Module() with forChild()
 #### 2. Configure vite.config.ts (with Dev Proxy)
 
 ```typescript
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { YafPlugin } from 'yaf/vite';
 
 export default defineConfig({
@@ -59,7 +60,12 @@ export default defineConfig({
     }
   },
   test: {
-    environment: 'happy-dom'
+    environment: 'happy-dom',
+    server: {
+      deps: {
+        inline: ['yaf']
+      }
+    }
   }
 });
 ```

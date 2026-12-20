@@ -102,7 +102,6 @@ export class HttpClient {
     const segments = rawCacheKey !== undefined ? this.normalizeKeySegments(rawCacheKey) : undefined;
     const serializedKey = segments ? JSON.stringify(segments) : undefined;
 
-    // 1. Return valid cached response if present and not force-refreshing
     if (serializedKey && segments && !initialConfig.forceRefresh) {
       const cached = this.cache.get(serializedKey);
       if (cached && cached.expiresAt > Date.now()) {
@@ -112,7 +111,6 @@ export class HttpClient {
         this.cache.delete(serializedKey);
       }
 
-      // 2. Deduplicate concurrent in-flight requests sharing the same cacheKey
       const existingFlight = this.inFlight.get(serializedKey);
       if (existingFlight) {
         return existingFlight.promise as Promise<T>;
@@ -195,7 +193,7 @@ export class HttpClient {
   }
 
   private shouldRetry(err: unknown, policy: RetryConfig): boolean {
-    // Do not retry user-aborted requests
+
     if (err instanceof DOMException && err.name === 'AbortError') {
       return false;
     }
@@ -207,7 +205,6 @@ export class HttpClient {
       return allowedStatuses.has(err.status);
     }
 
-    // Retry transient network errors (e.g. TypeError: Failed to fetch)
     return true;
   }
 

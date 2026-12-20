@@ -15,7 +15,7 @@ export function validateTemplateTags(
     if (node.type !== 'element') return;
 
     const tag = node.tagName;
-    // Custom elements always contain a hyphen '-'
+
     if (tag.includes('-') && !BUILTIN_TAGS.has(tag)) {
       const compClass = registry.selectorToComponent.get(tag);
 

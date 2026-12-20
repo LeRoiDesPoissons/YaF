@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import readline from 'readline';
 import { stdin as input, stdout as output } from 'process';
+import { runCheck } from './run-check';
 
 const colors = {
   cyan: (s: string) => `\x1b[36m${s}\x1b[0m`,
@@ -35,7 +36,6 @@ function toKebabCase(str: string): string {
     .replace(/^-|-$/g, '');
 }
 
-// --- Auto-Registration Helper ---
 function findNearestModule(startDir: string): string | null {
   const srcRoot = path.resolve(process.cwd(), 'src');
   let current = startDir;
@@ -105,7 +105,6 @@ function registerInModule(
   console.log(`  ${colors.cyan('UPDATE')} ${path.relative(process.cwd(), modulePath)} (${field} += ${className})`);
 }
 
-// --- Command 2: `yaf generate <schematic> <name>` ---
 function runGenerate(schematic?: string, rawName?: string) {
   if (!schematic || !rawName) {
     console.error(`\nUsage: ${colors.cyan('yaf generate <component|service|module|store> <name>')}\n`);
@@ -217,7 +216,6 @@ export class ${pascalName}Store extends Store<${pascalName}State, Action> {
   }
 }
 
-// --- Command 1: `yaf new <project-name>` ---
 async function runNew(argName?: string) {
   const rl = readline.createInterface({ input, output });
   console.log(`\n${colors.bold(colors.cyan('⚡ YAF CLI'))} — Create a new YAF project\n`);
@@ -235,7 +233,6 @@ async function runNew(argName?: string) {
     return ans ? ans === 'y' || ans === 'yes' : defYes;
   };
 
-  // --- Command 2: `yaf generate <schematic> <name>` ---
   function runGenerate(schematic?: string, rawName?: string) {
     if (!schematic || !rawName) {
       console.error(`\nUsage: ${colors.cyan('yaf generate <component|service|module|store> <name>')}\n`);
@@ -371,6 +368,9 @@ export function runCli(argv = process.argv) {
     runNew(arg1);
   } else if (command === 'generate' || command === 'g') {
     runGenerate(arg1, arg2);
+  } else if (command === 'check') {
+    const ok = runCheck();
+    if (!ok) process.exit(1);
   } else {
     console.log(`
 ${colors.bold(colors.cyan('YAF CLI'))}
@@ -381,6 +381,7 @@ Commands:
   ${colors.cyan('yaf g service <path/name>')}   Generate & auto-register a service
   ${colors.cyan('yaf g module <path/name>')}    Generate a feature module
   ${colors.cyan('yaf g store <path/name>')}     Generate & auto-register a Redux store
+  ${colors.cyan('yaf check')}                   Validate and typecheck all component templates
 `);
   }
 }

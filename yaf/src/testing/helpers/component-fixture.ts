@@ -10,9 +10,7 @@ export class ComponentFixture<T> {
     this.shadowRoot = this.element.shadowRoot!;
   }
 
-  /**
-   * Flushes YAF's microtask update queue so DOM bindings reflect recent state mutations.
-   */
+
   public async whenStable(): Promise<void> {
     await new Promise<void>(resolve => queueMicrotask(() => resolve()));
     await new Promise<void>(resolve => setTimeout(resolve, 0));

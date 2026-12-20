@@ -41,15 +41,26 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
       const elRef = `${prefix}el_${idCounter++}`;
       const decl = prefix ? '' : 'const ';
 
-      // 1. Keyed *for="item of items; trackBy: item.id"
       const forAttr = node.attributes.get('*for');
       if (forAttr) {
-        const [loopPart, trackPart] = forAttr.split(';').map(s => s.trim());
-        const [itemVar, listExpr] = loopPart.split(' of ').map(s => s.trim());
-        const nextLocals = [...localVars, itemVar];
+        const parts = forAttr.split(';').map(s => s.trim()).filter(Boolean);
+        const [itemVar, listExpr] = parts[0].split(' of ').map(s => s.trim());
+        let indexVar = '__idx';
+        let trackExprRaw: string | undefined;
+
+        for (let p = 1; p < parts.length; p++) {
+          const part = parts[p];
+          if (part.startsWith('trackBy:')) {
+            trackExprRaw = part.replace('trackBy:', '').trim();
+          } else if (part.startsWith('index as ')) {
+            indexVar = part.replace('index as ', '').trim();
+          }
+        }
+
+        const nextLocals = [...localVars, itemVar, indexVar];
         const compiledList = compileExpression(listExpr, localVars);
-        const keyExpr = trackPart
-          ? compileExpression(trackPart.replace('trackBy:', '').trim(), nextLocals)
+        const keyExpr = trackExprRaw
+          ? compileExpression(trackExprRaw, nextLocals)
           : itemVar;
 
         const anchorRef = `${prefix}anchor_${idCounter++}`;
@@ -70,14 +81,16 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
             '${poolId}',
             ${anchorRef},
             ${compiledList} || [],
-            (${itemVar}) => ${keyExpr},
-            (__initItem) => {
+            (${itemVar}, ${indexVar}) => ${keyExpr},
+            (__initItem, __initIdx) => {
               let ${itemVar} = __initItem;
+              let ${indexVar} = __initIdx;
               ${rowMount.join('\n')}
               return {
                 el: ${rowRootVar},
-                update: (__nextItem) => {
+                update: (__nextItem, __nextIdx) => {
                   ${itemVar} = __nextItem;
+                  ${indexVar} = __nextIdx;
                   ${rowUpdate.join('\n')}
                 }
               };
@@ -87,7 +100,6 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
         return;
       }
 
-      // 2. Conditional *if="!loading && task"
       const ifAttr = node.attributes.get('*if');
       if (ifAttr) {
         const anchorRef = `${prefix}anchor_${idCounter++}`;
@@ -95,7 +107,6 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
         mOut.push(`${decl}${anchorRef} = document.createComment('*if');`);
         mOut.push(`${parentExpr}.appendChild(${anchorRef});`);
 
-        // Collect child updates separately so they ONLY run when `compiledCond` is truthy!
         const childUpdate: string[] = [];
         buildSingleElement(node, elRef, 'null', mOut, childUpdate, localVars, prefix);
 
@@ -107,6 +118,10 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
             ${elRef}.parentNode.removeChild(${elRef});
           }
         `);
+        return;
+      }
+
+      if (node.attributes.has('*else')) {
         return;
       }
 
@@ -127,17 +142,17 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
     mOut.push(`${decl}${elRef} = document.createElement('${node.tagName}');`);
 
     for (const [attr, val] of node.attributes.entries()) {
-      if (attr === '*for' || attr === '*if') continue;
+      if (attr === '*for' || attr === '*if' || attr === '*else') continue;
 
       if (attr.startsWith('@')) {
-        // Event binding: @click="count++" or @remove="removeTodo($event)"
+
         const eventName = attr.slice(1);
         const handler = val.includes('(') || val.includes('=')
           ? compileExpression(val, localVars)
           : `${compileExpression(val, localVars)}($event)`;
         mOut.push(`${elRef}.addEventListener('${eventName}', ($event) => { ${handler}; });`);
       } else if (attr.startsWith('[(') && attr.endsWith(')]')) {
-        // Two-way binding: [(value)]="draft" or [(checked)]="isDone"
+
         const propName = attr.slice(2, -2);
         const targetExpr = compileExpression(val, localVars);
         const normalizedVal = propName === 'checked' ? `Boolean(${targetExpr})` : `(${targetExpr} ?? '')`;
@@ -150,12 +165,12 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
           });
         `);
       } else if (attr.startsWith('[class.') && attr.endsWith(']')) {
-        // Conditional class binding: [class.completed]="item.done"
+
         const className = attr.slice(7, -1);
         const condExpr = compileExpression(val, localVars);
         uOut.push(`${elRef}.classList.toggle('${className}', Boolean(${condExpr}));`);
       } else if (attr.startsWith('[style.') && attr.endsWith(']')) {
-        // Dynamic style binding: [style.color]="isUrgent ? 'red' : 'inherit'"
+
         const styleProp = attr.slice(7, -1);
         const styleExpr = compileExpression(val, localVars);
         uOut.push(`${elRef}.style['${styleProp}'] = ${styleExpr};`);
@@ -186,7 +201,7 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
           });
         `);
       } else if (attr.startsWith('[') && attr.endsWith(']')) {
-        // Property binding: [to]="'/todos/' + item.id"
+
         const propName = attr.slice(1, -1);
         const propExpr = compileExpression(val, localVars);
         const valVar = `__p_${idCounter++}`;
@@ -200,10 +215,56 @@ export function compileTemplate(html: string): { mountCode: string; updateCode: 
       mOut.push(`${parentExpr}.appendChild(${elRef});`);
     }
 
-    node.children.forEach(child => compileSubtree(child, elRef, mOut, uOut, localVars, prefix));
+    compileChildren(node.children, elRef, mOut, uOut, localVars, prefix);
   }
 
-  nodes.forEach(child => compileSubtree(child, 'this.__root', mountLines, updateLines));
+  function compileChildren(
+    children: ParsedNode[],
+    parentExpr: string,
+    mOut: string[],
+    uOut: string[],
+    localVars: string[],
+    prefix: string
+  ) {
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i];
+      if (child.type === 'element' && child.attributes.has('*if')) {
+        const nextSibling = children[i + 1];
+        if (nextSibling && nextSibling.type === 'element' && nextSibling.attributes.has('*else')) {
+          const anchorRef = `${prefix}anchor_${idCounter++}`;
+          const ifElRef = `${prefix}el_${idCounter++}`;
+          const elseElRef = `${prefix}el_${idCounter++}`;
+          const decl = prefix ? '' : 'const ';
+          const compiledCond = compileExpression(child.attributes.get('*if')!, localVars);
+
+          mOut.push(`${decl}${anchorRef} = document.createComment('*if/*else');`);
+          mOut.push(`${parentExpr}.appendChild(${anchorRef});`);
+
+          const ifUpdate: string[] = [];
+          const elseUpdate: string[] = [];
+          buildSingleElement(child, ifElRef, 'null', mOut, ifUpdate, localVars, prefix);
+          buildSingleElement(nextSibling, elseElRef, 'null', mOut, elseUpdate, localVars, prefix);
+
+          uOut.push(`
+            if (${compiledCond}) {
+              if (${elseElRef}.parentNode) ${elseElRef}.parentNode.removeChild(${elseElRef});
+              ${ifUpdate.join('\n')}
+              if (!${ifElRef}.parentNode) ${anchorRef}.after(${ifElRef});
+            } else {
+              if (${ifElRef}.parentNode) ${ifElRef}.parentNode.removeChild(${ifElRef});
+              ${elseUpdate.join('\n')}
+              if (!${elseElRef}.parentNode) ${anchorRef}.after(${elseElRef});
+            }
+          `);
+          i++; 
+          continue;
+        }
+      }
+      compileSubtree(child, parentExpr, mOut, uOut, localVars, prefix);
+    }
+  }
+
+  compileChildren(nodes, 'this.__root', mountLines, updateLines, [], 'this._nodes.');
   return {
     mountCode: mountLines.join('\n'),
     updateCode: updateLines.join('\n')

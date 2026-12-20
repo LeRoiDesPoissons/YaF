@@ -1,3 +1,5 @@
 export * from './di';
 export * from './component';
 export * from './module';
+export * from './pipes';
+export * from './reactivity';

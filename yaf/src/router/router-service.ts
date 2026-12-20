@@ -2,16 +2,23 @@ import { ModuleConstructor, ModuleWithProviders, registerModule } from "../core/
 import { ComponentConstructor, Constructor } from "../core/types";
 import { RouterLink } from "./router-link";
 import { RouterOutlet } from "./router-outlet";
-import type { MatchedRouteLevel, Route, RouteSnapshot } from "./types";
+import type { MatchedRouteLevel, Route, RouteListener, RouteSnapshot } from "./types";
 
 export class RouterService {
   private routes: Route[] = [];
   private outlets = new Set<RouterOutlet>();
   private links = new Set<RouterLink>();
+  private listeners = new Set<RouteListener>();
   private activeChain: MatchedRouteLevel[] = [];
   private isStarted = false;
   private navigationId = 0;
-  public current: RouteSnapshot = { path: '/', params: {}, query: {} };
+  public current: RouteSnapshot = { path: '/', params: {}, query: {}, data: {} };
+
+  public subscribe(listener: RouteListener): () => void {
+    this.listeners.add(listener);
+    listener(this.current);
+    return () => this.listeners.delete(listener);
+  }
 
   public addRoutes(routes: Route[]) {
     this.routes.push(...routes);
@@ -60,15 +67,30 @@ export class RouterService {
 
   public async navigate(to: string, replace = false) {
     if (to === window.location.pathname + window.location.search) return;
+
+    for (let i = this.activeChain.length - 1; i >= 0; i--) {
+      const guard = this.activeChain[i].route.canDeactivate;
+      if (guard) {
+        const outlet = Array.from(this.outlets).find(o => o.depth === i);
+        const activeComponent = outlet?.firstElementChild ?? null;
+        const verdict = await guard(activeComponent, this.current);
+        if (verdict === false) return;
+        if (typeof verdict === 'string') {
+          await this.navigate(verdict, true);
+          return;
+        }
+      }
+    }
+
     if (replace) {
       window.history.replaceState({}, '', to);
     } else {
       window.history.pushState({}, '', to);
     }
-    await this.resolveLocation();
+    await this.resolveLocation(true);
   }
 
-  private async resolveLocation() {
+  private async resolveLocation(scrollToTop = false) {
     const navId = ++this.navigationId;
     const pathname = window.location.pathname;
     const query = Object.fromEntries(new URLSearchParams(window.location.search).entries());
@@ -76,10 +98,9 @@ export class RouterService {
 
     if (!chain || chain.length === 0) return;
 
-    // 1. Handle declarative `redirectTo` on any matched level
     const redirectLevel = chain.find(lvl => Boolean(lvl.route.redirectTo));
     if (redirectLevel && redirectLevel.route.redirectTo) {
-      // Interpolate any matched params in redirectTo (e.g. '/items/:id')
+
       const target = redirectLevel.route.redirectTo.replace(
         /:([a-zA-Z0-9_]+)/g,
         (_, key) => redirectLevel.params[key] ?? ''
@@ -89,9 +110,8 @@ export class RouterService {
     }
 
     const mergedParams = chain.reduce((acc, lvl) => ({ ...acc, ...lvl.params }), {});
-    const snapshot: RouteSnapshot = { path: pathname, params: mergedParams, query };
+    const snapshot: RouteSnapshot = { path: pathname, params: mergedParams, query, data: {} };
 
-    // 2. Run route guards from parent -> child
     for (const level of chain) {
       if (level.route.canActivate) {
         const verdict = await level.route.canActivate(snapshot);
@@ -106,9 +126,16 @@ export class RouterService {
         await level.route.loadComponent();
         if (navId !== this.navigationId) return;
       }
+      if (level.route.resolve) {
+        const resolvedData: Record<string, unknown> = {};
+        for (const [key, resolver] of Object.entries(level.route.resolve)) {
+          resolvedData[key] = await resolver(snapshot);
+          if (navId !== this.navigationId) return;
+        }
+        snapshot.data = { ...snapshot.data, ...resolvedData };
+      }
     }
 
-    // 3. Handle lazy-loaded feature modules (`loadModule`)
     const lazyLevel = chain.find(lvl => lvl.route.loadModule && !lvl.route.children);
     if (lazyLevel && lazyLevel.route.loadModule) {
       const modExports = await lazyLevel.route.loadModule();
@@ -150,9 +177,19 @@ export class RouterService {
     this.current = snapshot;
     this.activeChain = chain;
 
+    const titleLevel = [...chain].reverse().find(lvl => Boolean(lvl.route.title));
+    if (titleLevel?.route.title && typeof document !== 'undefined') {
+      document.title = titleLevel.route.title;
+    }
+
     this.links.forEach(link => link.syncActive(pathname));
     const sortedOutlets = Array.from(this.outlets).sort((a, b) => a.depth - b.depth);
     sortedOutlets.forEach(outlet => this.renderOutlet(outlet));
+    this.listeners.forEach(listener => listener(this.current));
+
+    if (scrollToTop && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, 0);
+    }
   }
 
   private matchRouteTree(
@@ -176,7 +213,6 @@ export class RouterService {
       const isPrefixMatch =
         hasChildren || isLazyModule || route.pathMatch === 'prefix';
 
-      // Match exact path (allowing optional trailing slash) unless prefix matching is enabled
       const normalizedPattern = regexStr === '/' ? '/' : regexStr.replace(/\/$/, '');
       const suffix = isPrefixMatch ? '(?:/.*)?$' : '/?$';
       const match = pathname.match(new RegExp(`^${normalizedPattern}${suffix}`));
