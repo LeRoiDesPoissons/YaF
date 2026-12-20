@@ -9,7 +9,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "yaf": "file:../yaf"
+    "@leroidespoissons/yaf": "file:../yaf"
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",

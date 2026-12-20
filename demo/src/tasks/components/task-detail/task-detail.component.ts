@@ -1,4 +1,4 @@
-import { Component, Prop, OnMount, OnChanges } from 'yaf/core';
+import { Component, Prop, OnMount, OnChanges } from '@leroidespoissons/yaf/core';
 import { TaskApiService, Task } from '../../../core/api.service';
 
 @Component({

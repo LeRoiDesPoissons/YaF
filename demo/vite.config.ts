@@ -1,10 +1,10 @@
 import { defineConfig } from 'vitest/config';
-import { YafPlugin, yafTestConfig } from 'yaf/vite';
+import { YafPlugin, yafTestConfig } from '@leroidespoissons/yaf/vite';
 
 export default defineConfig({
   plugins: [YafPlugin({ typecheck: true })],
   optimizeDeps: {
-    exclude: ['yaf']
+    exclude: ['@leroidespoissons/yaf']
   },
   server: {
     proxy: {

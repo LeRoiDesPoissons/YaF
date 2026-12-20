@@ -1,5 +1,5 @@
-import { Injectable } from 'yaf/core';
-import { HttpClient } from 'yaf/http';
+import { Injectable } from '@leroidespoissons/yaf/core';
+import { HttpClient } from '@leroidespoissons/yaf/http';
 
 export interface Task {
   id: number;

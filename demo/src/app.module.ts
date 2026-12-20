@@ -1,4 +1,4 @@
-import { Module } from 'yaf/core';
+import { Module } from '@leroidespoissons/yaf/core';
 import { TaskApiService } from './core/api.service';
 import { AppComponent } from './app.component';
 import { TasksModule } from './tasks/tasks.module';

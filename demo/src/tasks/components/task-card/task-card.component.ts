@@ -1,4 +1,4 @@
-import { Component, Prop, Emit, Emitter } from 'yaf/core';
+import { Component, Prop, Emit, Emitter } from '@leroidespoissons/yaf/core';
 import { Task } from '../../../core/api.service';
 
 @Component({

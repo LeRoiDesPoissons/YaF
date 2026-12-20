@@ -1,5 +1,5 @@
-import { Component, OnMount, Observe } from 'yaf/core';
-import { Form, FormField, Validators } from 'yaf/forms';
+import { Component, OnMount, Observe } from '@leroidespoissons/yaf/core';
+import { Form, FormField, Validators } from '@leroidespoissons/yaf/forms';
 import { TaskFilter, TasksStore } from '../../task.store';
 
 

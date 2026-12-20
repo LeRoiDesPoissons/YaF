@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { TestHarness } from 'yaf/testing';
+import { TestHarness } from '@leroidespoissons/yaf/testing';
 import { TaskListComponent } from './task-list.component';
 import { TaskApiService } from '../../../core/api.service';
 import { UiCardComponent } from '../../../shared/ui-card/ui-card.component';
