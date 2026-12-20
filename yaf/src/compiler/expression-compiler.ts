@@ -13,9 +13,14 @@ const generate: GenerateFn =
 
 const GLOBALS = new Set([
   'Math', 'Date', 'JSON', 'Array', 'Object', 'String', 'Number', 'Boolean',
-  'Error', 'Map', 'Set', 'Promise', 'RegExp', 'Symbol', 'BigInt', 'Intl',
-  'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'encodeURIComponent', 'decodeURIComponent',
-  'console', 'window', 'document', 'undefined', 'null', 'true', 'false', 'NaN', 'Infinity'
+  'Error', 'Map', 'Set', 'WeakMap', 'WeakSet', 'Promise', 'RegExp', 'Symbol', 'BigInt', 'Intl',
+  'parseInt', 'parseFloat', 'isNaN', 'isFinite',
+  'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'atob', 'btoa',
+  'console', 'window', 'document', 'globalThis', 'navigator', 'location',
+  'localStorage', 'sessionStorage', 'URL', 'URLSearchParams', 'FormData', 'Blob', 'File',
+  'Headers', 'Request', 'Response', 'Event', 'CustomEvent', 'HTMLElement',
+  'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'fetch', 'crypto', 'structuredClone',
+  'undefined', 'null', 'true', 'false', 'NaN', 'Infinity'
 ]);
 
 function splitPipes(expr: string): string[] {
@@ -54,6 +59,7 @@ function splitPipeArgs(segment: string): string[] {
   const parts: string[] = [];
   let current = '';
   let depth = 0;
+  let ternaryDepth = 0;
   let quote: string | null = null;
 
   for (let i = 0; i < segment.length; i++) {
@@ -71,7 +77,18 @@ function splitPipeArgs(segment: string): string[] {
     if (ch === '(' || ch === '[' || ch === '{') depth++;
     else if (ch === ')' || ch === ']' || ch === '}') depth--;
 
+    if (depth === 0 && ch === '?' && segment[i + 1] !== '.' && segment[i + 1] !== '?') {
+      ternaryDepth++;
+      current += ch;
+      continue;
+    }
+
     if (ch === ':' && depth === 0) {
+      if (ternaryDepth > 0) {
+        ternaryDepth--;
+        current += ch;
+        continue;
+      }
       parts.push(current.trim());
       current = '';
       continue;
@@ -110,6 +127,8 @@ export function compileExpression(expr: string, localVars: string[] = []): strin
       const name: string = path.node.name;
 
       if (localSet.has(name) || GLOBALS.has(name) || path.scope.hasBinding(name)) return;
+
+      if (path.findParent(p => p.isTSType())) return;
 
       if (!path.isReferencedIdentifier()) return;
 

@@ -11,12 +11,17 @@ export function resource<T>(
   let controller: AbortController | null = null;
 
   const abort = () => {
-    controller?.abort();
-    controller = null;
+    if (controller) {
+      controller.abort();
+      controller = null;
+      loading.set(false);
+    }
   };
 
   const reload = async () => {
-    abort();
+    if (controller) {
+      controller.abort();
+    }
     const nextController = new AbortController();
     controller = nextController;
     loading.set(true);

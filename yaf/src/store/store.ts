@@ -18,7 +18,10 @@ export class Store<S, A extends Action = Action> {
 
       if (nextState !== prevState) {
         this.state = nextState;
-        this.listeners.forEach(listener => listener(this.state, prevState));
+        const snapshot = Array.from(this.listeners);
+        for (const listener of snapshot) {
+          listener(nextState, prevState);
+        }
       }
     };
 

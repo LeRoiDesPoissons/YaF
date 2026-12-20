@@ -34,7 +34,7 @@ export class FormField<T = unknown> {
   }
 
   public setValue(next: T, emitEvent = true) {
-    if (this._value !== next) {
+    if (!Object.is(this._value, next)) {
       this._value = next;
       this.dirty = true;
       this.validate();
@@ -45,7 +45,10 @@ export class FormField<T = unknown> {
   }
 
   public markAsTouched() {
-    this.touched = true;
+    if (!this.touched) {
+      this.touched = true;
+      this._listeners.forEach(fn => fn(this._value));
+    }
   }
 
   public reset(value: T = this._initialValue) {

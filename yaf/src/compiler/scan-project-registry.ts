@@ -2,6 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import { ProjectRegistry } from './types';
 
+function stripComments(src: string): string {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+}
+
 export function scanProjectRegistry(srcRoot: string): ProjectRegistry {
   const selectorToComponent = new Map<string, string>();
   const declaredComponents = new Set<string>();
@@ -13,17 +17,18 @@ export function scanProjectRegistry(srcRoot: string): ProjectRegistry {
       if (entry.isDirectory() && entry.name !== 'node_modules' && entry.name !== 'dist') {
         walkDir(fullPath);
       } else if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
-        const content = fs.readFileSync(fullPath, 'utf-8');
+        const content = stripComments(fs.readFileSync(fullPath, 'utf-8'));
 
-        const compMatch = content.match(
-          /@Component\s*\(\s*\{[\s\S]*?selector\s*:\s*['"`]([^'"`]+)['"`][\s\S]*?\}\s*\)\s*export\s+class\s+(\w+)/
-        );
-        if (compMatch) {
+        const compRegex =
+          /@Component\s*\(\s*\{[\s\S]*?selector\s*:\s*['"`]([^'"`]+)['"`][\s\S]*?\}\s*\)(?:\s*@\w+(?:\([^)]*\))?)*\s*(?:export\s+(?:default\s+)?)?class\s+(\w+)/g;
+        let compMatch: RegExpExecArray | null;
+        while ((compMatch = compRegex.exec(content)) !== null) {
           selectorToComponent.set(compMatch[1], compMatch[2]);
         }
 
-        const modMatch = content.match(/@Module\s*\(\s*\{([\s\S]*?)\}\s*\)\s*export\s+class\s+\w+/);
-        if (modMatch) {
+        const modRegex = /@Module\s*\(\s*\{([\s\S]*?)\}\s*\)\s*(?:export\s+(?:default\s+)?)?class\s+\w+/g;
+        let modMatch: RegExpExecArray | null;
+        while ((modMatch = modRegex.exec(content)) !== null) {
           const declMatch = modMatch[1].match(/declarations\s*:\s*\[([\s\S]*?)\]/);
           if (declMatch) {
             declMatch[1]

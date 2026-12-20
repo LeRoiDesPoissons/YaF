@@ -1,19 +1,40 @@
 import { PipeTransform } from "./types";
 
+const currencyFormatterCache = new Map<string, Intl.NumberFormat>();
+
+function getCurrencyFormatter(locale: string, currency: string): Intl.NumberFormat {
+  const key = `${locale}::${currency}`;
+  let formatter = currencyFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { style: 'currency', currency });
+    currencyFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
 const builtinPipes = new Map<string, PipeTransform>([
   ['uppercase', { transform: (v: unknown) => String(v ?? '').toUpperCase() }],
   ['lowercase', { transform: (v: unknown) => String(v ?? '').toLowerCase() }],
-  ['json', { transform: (v: unknown) => JSON.stringify(v, null, 2) }],
+  [
+    'json',
+    {
+      transform: (v: unknown) => {
+        if (v === undefined) return '';
+        try {
+          return JSON.stringify(v, null, 2);
+        } catch {
+          return String(v);
+        }
+      }
+    }
+  ],
   [
     'currency',
     {
       transform: (v: unknown, currency = 'USD', locale = 'en-US') => {
         const num = Number(v);
         if (Number.isNaN(num)) return '';
-        return new Intl.NumberFormat(String(locale), {
-          style: 'currency',
-          currency: String(currency)
-        }).format(num);
+        return getCurrencyFormatter(String(locale), String(currency)).format(num);
       }
     }
   ],
@@ -22,7 +43,12 @@ const builtinPipes = new Map<string, PipeTransform>([
     {
       transform: (v: unknown, locale = 'en-US') => {
         if (v === null || v === undefined || v === '') return '';
-        const d = v instanceof Date ? v : new Date(String(v));
+        const d =
+          v instanceof Date
+            ? v
+            : typeof v === 'number'
+            ? new Date(v)
+            : new Date(String(v));
         return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(String(locale));
       }
     }

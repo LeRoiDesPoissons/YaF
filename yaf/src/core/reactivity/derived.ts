@@ -1,24 +1,23 @@
-import { reactiveContext } from "./reactive-context";
+import { cleanupSubscriber, reactiveContext, Subscriber, trackSubscriber } from "./reactive-context";
 import { ReadonlyRef } from "./types";
 
 export function derived<T>(compute: () => T): ReadonlyRef<T> {
   let cachedValue: T;
   let dirty = true;
-  const subscribers = new Set<() => void>();
+  const subscribers = new Set<Subscriber>();
 
-  const onDependencyChange = () => {
+  const onDependencyChange: Subscriber = () => {
     if (!dirty) {
       dirty = true;
       Array.from(subscribers).forEach(fn => fn());
     }
   };
+  onDependencyChange.deps = new Set();
 
   const read = (() => {
-    const active = reactiveContext.current;
-    if (active) {
-      subscribers.add(active);
-    }
+    trackSubscriber(subscribers);
     if (dirty) {
+      cleanupSubscriber(onDependencyChange);
       cachedValue = reactiveContext.runWith(onDependencyChange, compute);
       dirty = false;
     }

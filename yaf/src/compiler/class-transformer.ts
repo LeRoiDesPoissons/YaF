@@ -12,6 +12,14 @@ const traverse: TraverseFn =
 const generate: GenerateFn =
   (generateModule as unknown as { default?: GenerateFn }).default ?? generateModule;
 
+function extractStringValue(node: t.Node): string | null {
+  if (t.isStringLiteral(node)) return node.value;
+  if (t.isTemplateLiteral(node) && node.expressions.length === 0 && node.quasis.length === 1) {
+    return node.quasis[0].value.cooked ?? node.quasis[0].value.raw;
+  }
+  return null;
+}
+
 export function transformComponentClass(sourceCode: string, filename = 'component.ts'): TransformResult {
   const ast = parser.parse(sourceCode, {
     sourceType: 'module',
@@ -50,20 +58,21 @@ export function transformComponentClass(sourceCode: string, filename = 'componen
         const arg = compDec.expression.arguments[0] as t.ObjectExpression;
 
         arg.properties.forEach(prop => {
-          if (
-            t.isObjectProperty(prop) &&
-            t.isIdentifier(prop.key) &&
-            t.isStringLiteral(prop.value)
-          ) {
-            const key = prop.key.name;
-            if (key === 'selector' || key === 'templateUrl' || key === 'styleUrl') {
-              meta[key] = prop.value.value;
+          if (t.isObjectProperty(prop) && t.isIdentifier(prop.key)) {
+            const strVal = extractStringValue(prop.value);
+            if (strVal !== null) {
+              const key = prop.key.name;
+              if (key === 'selector' || key === 'templateUrl' || key === 'styleUrl') {
+                meta[key] = strVal;
+              }
             }
           }
         });
 
         classPath.node.decorators = decorators.filter((d: t.Decorator) => d !== compDec);
-        classPath.node.superClass = t.identifier('BaseComponent');
+        if (!classPath.node.superClass) {
+          classPath.node.superClass = t.identifier('__YafBaseComponent');
+        }
         injectConstructorDeps(classPath, true);
       }
     }
@@ -91,10 +100,11 @@ function injectConstructorDeps(classPath: NodePath<t.ClassDeclaration>, isCompon
   if (!ctor) return;
 
   const paramTypes: t.Identifier[] = [];
-  const paramNames: string[] = [];
+  const paramInfos: Array<{ name: string; isProp: boolean; typeId: t.Identifier }> = [];
 
   ctor.params.forEach(param => {
-    const actualParam = t.isTSParameterProperty(param) ? param.parameter : param;
+    const isProp = t.isTSParameterProperty(param);
+    const actualParam = isProp ? param.parameter : param;
     if (
       t.isIdentifier(actualParam) &&
       actualParam.typeAnnotation &&
@@ -102,8 +112,9 @@ function injectConstructorDeps(classPath: NodePath<t.ClassDeclaration>, isCompon
       t.isTSTypeReference(actualParam.typeAnnotation.typeAnnotation) &&
       t.isIdentifier(actualParam.typeAnnotation.typeAnnotation.typeName)
     ) {
-      paramTypes.push(t.identifier(actualParam.typeAnnotation.typeAnnotation.typeName.name));
-      paramNames.push(actualParam.name);
+      const typeId = t.identifier(actualParam.typeAnnotation.typeAnnotation.typeName.name);
+      paramTypes.push(typeId);
+      paramInfos.push({ name: actualParam.name, isProp, typeId });
     }
   });
 
@@ -132,18 +143,30 @@ function injectConstructorDeps(classPath: NodePath<t.ClassDeclaration>, isCompon
     }
   }
 
-  const resolveStmts = paramNames.map((name, idx) =>
-    t.expressionStatement(
-      t.assignmentExpression(
-        '=',
-        t.memberExpression(t.thisExpression(), t.identifier(name)),
-        t.callExpression(
-          t.memberExpression(t.identifier('__Injector'), t.identifier('resolve')),
-          [paramTypes[idx]]
-        )
+  const resolveStmts: t.Statement[] = [];
+  for (const { name, isProp, typeId } of paramInfos) {
+    const resolveCall = t.callExpression(
+      t.memberExpression(t.identifier('__Injector'), t.identifier('resolve')),
+      [typeId]
+    );
+    const fallbackExpr = t.logicalExpression('??', t.identifier(name), resolveCall);
+    resolveStmts.push(
+      t.expressionStatement(
+        t.assignmentExpression('=', t.identifier(name), fallbackExpr)
       )
-    )
-  );
+    );
+    if (isProp) {
+      resolveStmts.push(
+        t.expressionStatement(
+          t.assignmentExpression(
+            '=',
+            t.memberExpression(t.thisExpression(), t.identifier(name)),
+            t.identifier(name)
+          )
+        )
+      );
+    }
+  }
 
   const superIdx = ctor.body.body.findIndex(
     stmt =>

@@ -1,19 +1,21 @@
 import { Emitter } from "./helpers/emitter";
 import { hmrRegistry } from "./hmr";
-import { reactiveContext } from "../reactivity/reactive-context";
+import { cleanupSubscriber, reactiveContext, Subscriber, trackSubscriber } from "../reactivity/reactive-context";
 import { scheduleUpdate } from "./scheduler";
 import { KeyedPoolEntry, OnMount, OnUnmount, OnChanges, SimpleChange } from "./types";
 
+const IS_REACTIVE_PROXY = Symbol('yaf.isReactiveProxy');
+
 interface ComponentInternal extends BaseComponent {
   __watchers?: Map<string, string[]>;
-  __outputs?: string[];
   __hostBindings?: Map<string, string>;
   __hostListeners?: Array<{ eventName: string; methodKey: string }>;
   [key: string]: unknown;
 }
 
 function isNonReactiveObject(val: object): boolean {
-  return (
+  if (IS_REACTIVE_PROXY in val) return true;
+  if (
     val instanceof Emitter ||
     val instanceof Node ||
     val instanceof Map ||
@@ -25,10 +27,24 @@ function isNonReactiveObject(val: object): boolean {
     val instanceof Promise ||
     val instanceof Error ||
     val instanceof ArrayBuffer ||
-    ArrayBuffer.isView(val) ||
-    '_validators' in val ||
-    'controls' in val
-  );
+    ArrayBuffer.isView(val)
+  ) {
+    return true;
+  }
+  if (typeof URL !== 'undefined' && val instanceof URL) return true;
+  if (typeof URLSearchParams !== 'undefined' && val instanceof URLSearchParams) return true;
+  if (typeof FormData !== 'undefined' && val instanceof FormData) return true;
+  if (typeof Blob !== 'undefined' && val instanceof Blob) return true;
+  if (typeof AbortController !== 'undefined' && val instanceof AbortController) return true;
+  if (typeof AbortSignal !== 'undefined' && val instanceof AbortSignal) return true;
+
+  const rec = val as Record<string, unknown>;
+  if ('_validators' in rec && typeof rec.setValue === 'function') return true;
+  if ('controls' in rec && typeof rec.markAllAsTouched === 'function') return true;
+  if (typeof rec.getState === 'function' && typeof rec.dispatch === 'function') return true;
+  if (typeof rec.request === 'function' && typeof rec.invalidateCache === 'function') return true;
+
+  return false;
 }
 
 function createReactive<T extends object>(
@@ -37,21 +53,21 @@ function createReactive<T extends object>(
   onPropChange?: (prop: string, newVal: unknown, oldVal: unknown) => void,
   cache = new WeakMap<object, object>()
 ): T {
+  if (IS_REACTIVE_PROXY in target) return target;
   const existing = cache.get(target);
   if (existing) return existing as T;
 
   const isHostElement = target instanceof HTMLElement;
-  const propSubscribers = new Map<PropertyKey, Set<() => void>>();
+  const propSubscribers = new Map<PropertyKey, Set<Subscriber>>();
 
   const track = (prop: PropertyKey) => {
-    const active = reactiveContext.current;
-    if (!active) return;
+    if (!reactiveContext.current) return;
     let subs = propSubscribers.get(prop);
     if (!subs) {
       subs = new Set();
       propSubscribers.set(prop, subs);
     }
-    subs.add(active);
+    trackSubscriber(subs);
   };
 
   const trigger = (prop: PropertyKey) => {
@@ -62,7 +78,12 @@ function createReactive<T extends object>(
   };
 
   const proxy = new Proxy(target, {
+    has(obj, prop) {
+      if (prop === IS_REACTIVE_PROXY) return true;
+      return Reflect.has(obj, prop);
+    },
     get(obj, prop, receiver) {
+      if (prop === IS_REACTIVE_PROXY) return true;
       track(prop);
       const val = Reflect.get(obj, prop, isHostElement ? obj : receiver);
       if (typeof val === 'object' && val !== null && !isNonReactiveObject(val)) {
@@ -73,7 +94,7 @@ function createReactive<T extends object>(
     set(obj, prop, value) {
       const oldVal = Reflect.get(obj, prop, obj);
       const result = Reflect.set(obj, prop, value, obj);
-      if (oldVal !== value) {
+      if (!Object.is(oldVal, value)) {
         if (onPropChange && typeof prop === 'string') {
           onPropChange(prop, value, oldVal);
         }
@@ -104,7 +125,7 @@ function createReactive<T extends object>(
 export abstract class BaseComponent extends HTMLElement {
   public __proxy: this;
   public __root: ShadowRoot;
-  public __triggerUpdate: () => void;
+  public __triggerUpdate: Subscriber;
   public __keyedPools = new Map<string, Map<unknown, KeyedPoolEntry>>();
   private __pendingChanges: Record<string, SimpleChange> = {};
   private __isInitialized = false;
@@ -116,7 +137,9 @@ export abstract class BaseComponent extends HTMLElement {
     super();
     this.__root = this.attachShadow({ mode: 'open' });
     this.__boundUpdate = () => this.__runUpdateCycle();
-    this.__triggerUpdate = () => scheduleUpdate(this.__boundUpdate);
+    const trigger: Subscriber = () => scheduleUpdate(this.__boundUpdate);
+    trigger.deps = new Set();
+    this.__triggerUpdate = trigger;
 
     this.__proxy = createReactive(this, this.__triggerUpdate, (prop, newVal, oldVal) => {
       const watchers = (this as unknown as ComponentInternal).__watchers;
@@ -131,12 +154,6 @@ export abstract class BaseComponent extends HTMLElement {
         });
       }
     });
-
-    const internal = this as unknown as ComponentInternal;
-    const outputs: string[] = internal.__outputs || [];
-    outputs.forEach(prop => {
-      internal[prop] = new Emitter(this, prop);
-    });
   }
 
   public __registerCleanup(fn: () => void) {
@@ -145,6 +162,17 @@ export abstract class BaseComponent extends HTMLElement {
 
   public __recordInputChange(prop: string, prev: unknown, current: unknown) {
     this.__pendingChanges[prop] = { prev, current };
+    const watchers = (this as unknown as ComponentInternal).__watchers;
+    const handlers = watchers?.get(prop);
+    if (handlers) {
+      const proxyRecord = this.__proxy as unknown as Record<string, unknown>;
+      handlers.forEach(method => {
+        const fn = proxyRecord[method];
+        if (typeof fn === 'function') {
+          (fn as (n: unknown, o: unknown) => void).call(this.__proxy, current, prev);
+        }
+      });
+    }
     this.__triggerUpdate();
   }
 
@@ -152,10 +180,9 @@ export abstract class BaseComponent extends HTMLElement {
     const internal = this as unknown as Record<string, unknown>;
     for (const key of Object.keys(this)) {
       const val = internal[key];
-      if (val && typeof val === 'object' && 'emit' in val) {
-        const emitter = val as { host?: HTMLElement; eventName?: string };
-        emitter.host = this;
-        emitter.eventName = key;
+      if (val instanceof Emitter) {
+        val.host = this;
+        val.eventName = key;
       }
     }
 
@@ -167,6 +194,8 @@ export abstract class BaseComponent extends HTMLElement {
       this.__isMounted = true;
       this.__mount();
     }
+
+    this.__flushChanges();
 
     if (!this.__isInitialized) {
       this.__isInitialized = true;
@@ -188,23 +217,26 @@ export abstract class BaseComponent extends HTMLElement {
       }
     }
 
-    this.__flushChanges();
     this.__runReactiveUpdate();
   }
 
   public disconnectedCallback() {
     hmrRegistry.get(this.tagName.toLowerCase())?.delete(this);
+    cleanupSubscriber(this.__triggerUpdate);
     const cleanups = this.__cleanups.splice(0);
     cleanups.forEach(fn => fn());
+    this.__isInitialized = false;
     (this.__proxy as Partial<OnUnmount>).onUnmount?.();
   }
 
   public __runUpdateCycle() {
+    if (!this.__isMounted || !this.isConnected) return;
     this.__flushChanges();
     this.__runReactiveUpdate();
   }
 
   private __runReactiveUpdate() {
+    cleanupSubscriber(this.__triggerUpdate);
     reactiveContext.runWith(this.__triggerUpdate, () => {
       this.__applyHostBindings();
       this.__update();

@@ -11,10 +11,12 @@ import { ProjectRegistry, YafPluginOptions, YafVitePlugin } from './types';
 export function YafPlugin(options: YafPluginOptions = {}): YafVitePlugin {
   const enableTypecheck = options.typecheck ?? true;
   let cachedRegistry: ProjectRegistry | null = null;
+  let projectRoot = process.cwd();
+  const assetToComponent = new Map<string, Set<string>>();
 
   function getRegistry(): ProjectRegistry {
     if (!cachedRegistry) {
-      const srcRoot = path.resolve(process.cwd(), 'src');
+      const srcRoot = path.resolve(projectRoot, 'src');
       cachedRegistry = scanProjectRegistry(srcRoot);
     }
     return cachedRegistry;
@@ -24,14 +26,33 @@ export function YafPlugin(options: YafPluginOptions = {}): YafVitePlugin {
     name: 'vite-plugin-yaf',
     enforce: 'pre',
 
+    configResolved(config) {
+      projectRoot = config.root || process.cwd();
+    },
+
     buildStart() {
       cachedRegistry = null;
     },
 
     handleHotUpdate({ file, server }) {
+      const normalized = path.resolve(file);
       if (file.endsWith('.ts')) {
         cachedRegistry = null;
       }
+
+      const owners = assetToComponent.get(normalized);
+      if (owners && owners.size > 0) {
+        const mods = [];
+        for (const tsFile of owners) {
+          const mod = server.moduleGraph.getModuleById(tsFile);
+          if (mod) {
+            server.moduleGraph.invalidateModule(mod);
+            mods.push(mod);
+          }
+        }
+        if (mods.length > 0) return mods;
+      }
+
       if (file.endsWith('.component.html') || file.endsWith('.component.scss')) {
         const tsFile = file.replace(/\.(html|scss)$/, '.ts');
         const mod = server.moduleGraph.getModuleById(tsFile);
@@ -59,6 +80,17 @@ export function YafPlugin(options: YafPluginOptions = {}): YafVitePlugin {
       if (!meta.selector || !meta.templateUrl) return null;
 
       const htmlPath = path.resolve(path.dirname(id), meta.templateUrl);
+      this.addWatchFile(htmlPath);
+      if (!assetToComponent.has(htmlPath)) assetToComponent.set(htmlPath, new Set());
+      assetToComponent.get(htmlPath)!.add(id);
+
+      if (meta.styleUrl) {
+        const stylePath = path.resolve(path.dirname(id), meta.styleUrl);
+        this.addWatchFile(stylePath);
+        if (!assetToComponent.has(stylePath)) assetToComponent.set(stylePath, new Set());
+        assetToComponent.get(stylePath)!.add(id);
+      }
+
       const htmlContent = fs.readFileSync(htmlPath, 'utf-8');
 
       if (enableTypecheck) {
@@ -80,13 +112,13 @@ export function YafPlugin(options: YafPluginOptions = {}): YafVitePlugin {
         : `const __styles = '';`;
 
       const finalCode = `
-        import { BaseComponent, __hmrUpdate, __reconcileList, Injector as __Injector, pipeRegistry as __pipeRegistry } from 'yaf/core';
+        import { BaseComponent as __YafBaseComponent, __hmrUpdate, __reconcileList, Injector as __Injector, pipeRegistry as __pipeRegistry } from 'yaf/core';
         const __pipe = (name: string, val: unknown, ...args: unknown[]) => __pipeRegistry.transform(name, val, ...args);
         ${styleImport}
         ${transformed.code}
 
         const __sheet = typeof CSSStyleSheet !== 'undefined' && __styles
-          ? (() => { const s = new CSSStyleSheet(); s.replaceSync(__styles); return s; })()
+          ? (() => { try { const s = new CSSStyleSheet(); s.replaceSync(__styles); return s; } catch { return null; } })()
           : null;
 
         function __mountFn() {

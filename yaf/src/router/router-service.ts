@@ -4,6 +4,10 @@ import { RouterLink } from "./router-link";
 import { RouterOutlet } from "./router-outlet";
 import type { MatchedRouteLevel, Route, RouteListener, RouteSnapshot } from "./types";
 
+const PROTECTED_ELEMENT_PROPS = new Set([
+  'style', 'className', 'innerHTML', 'outerHTML', 'tagName', 'slot', 'hidden', 'dir', 'lang', 'title'
+]);
+
 export class RouterService {
   private routes: Route[] = [];
   private outlets = new Set<RouterOutlet>();
@@ -14,6 +18,13 @@ export class RouterService {
   private navigationId = 0;
   public current: RouteSnapshot = { path: '/', params: {}, query: {}, data: {} };
 
+  public reset(): void {
+    this.routes = [];
+    this.activeChain = [];
+    this.navigationId = 0;
+    this.current = { path: '/', params: {}, query: {}, data: {} };
+  }
+
   public subscribe(listener: RouteListener): () => void {
     this.listeners.add(listener);
     listener(this.current);
@@ -23,7 +34,7 @@ export class RouterService {
   public addRoutes(routes: Route[]) {
     this.routes.push(...routes);
     if (this.isStarted) {
-      this.resolveLocation();
+      void this.resolveLocation();
     }
   }
 
@@ -35,9 +46,17 @@ export class RouterService {
   public init() {
     if (!this.isStarted) {
       this.isStarted = true;
-      window.addEventListener('popstate', () => this.resolveLocation());
+      window.addEventListener('popstate', () => {
+        void this.handlePopState();
+      });
     }
-    this.resolveLocation();
+    void this.resolveLocation();
+  }
+
+  private async handlePopState() {
+    const canLeave = await this.runDeactivateGuards();
+    if (!canLeave) return;
+    await this.resolveLocation();
   }
 
   public registerOutlet(outlet: RouterOutlet) {
@@ -65,47 +84,67 @@ export class RouterService {
     return `${cleanBase}${cleanSeg}`;
   }
 
-  public async navigate(to: string, replace = false) {
-    if (to === window.location.pathname + window.location.search) return;
-
+  private async runDeactivateGuards(): Promise<boolean> {
     for (let i = this.activeChain.length - 1; i >= 0; i--) {
       const guard = this.activeChain[i].route.canDeactivate;
       if (guard) {
         const outlet = Array.from(this.outlets).find(o => o.depth === i);
-        const activeComponent = outlet?.firstElementChild ?? null;
+        const child = outlet?.firstElementChild as (Element & { __proxy?: unknown }) | null;
+        const activeComponent = child?.__proxy ?? child ?? null;
         const verdict = await guard(activeComponent, this.current);
-        if (verdict === false) return;
+        if (verdict === false) return false;
         if (typeof verdict === 'string') {
           await this.navigate(verdict, true);
-          return;
+          return false;
         }
       }
     }
-
-    if (replace) {
-      window.history.replaceState({}, '', to);
-    } else {
-      window.history.pushState({}, '', to);
-    }
-    await this.resolveLocation(true);
+    return true;
   }
 
-  private async resolveLocation(scrollToTop = false) {
+  public async navigate(to: string, replace = false) {
+    if (to === window.location.pathname + window.location.search) return;
+
+    const canLeave = await this.runDeactivateGuards();
+    if (!canLeave) return;
+
+    await this.resolveLocation({
+      targetUrl: to,
+      historyMode: replace ? 'replace' : 'push',
+      scrollToTop: true
+    });
+  }
+
+  private async resolveLocation(options?: {
+    targetUrl?: string;
+    historyMode?: 'push' | 'replace' | 'none';
+    scrollToTop?: boolean;
+  }) {
     const navId = ++this.navigationId;
-    const pathname = window.location.pathname;
-    const query = Object.fromEntries(new URLSearchParams(window.location.search).entries());
+    const historyMode = options?.historyMode ?? 'none';
+    const scrollToTop = options?.scrollToTop ?? false;
+
+    const url = options?.targetUrl
+      ? new URL(options.targetUrl, window.location.origin)
+      : new URL(window.location.href);
+    const pathname = url.pathname;
+    const query = Object.fromEntries(url.searchParams.entries());
     const chain = this.matchRouteTree(pathname, this.routes);
 
     if (!chain || chain.length === 0) return;
 
     const redirectLevel = chain.find(lvl => Boolean(lvl.route.redirectTo));
     if (redirectLevel && redirectLevel.route.redirectTo) {
-
       const target = redirectLevel.route.redirectTo.replace(
         /:([a-zA-Z0-9_]+)/g,
         (_, key) => redirectLevel.params[key] ?? ''
       );
-      await this.navigate(target, true);
+      if (target === pathname + url.search) return;
+      await this.resolveLocation({
+        targetUrl: target,
+        historyMode: 'replace',
+        scrollToTop
+      });
       return;
     }
 
@@ -118,13 +157,24 @@ export class RouterService {
         if (navId !== this.navigationId) return;
         if (verdict === false) return;
         if (typeof verdict === 'string') {
-          await this.navigate(verdict, true);
+          await this.resolveLocation({
+            targetUrl: verdict,
+            historyMode: 'replace',
+            scrollToTop
+          });
           return;
         }
       }
       if (level.route.loadComponent) {
-        await level.route.loadComponent();
+        const loaded = await level.route.loadComponent();
         if (navId !== this.navigationId) return;
+        if (!level.route.component && loaded) {
+          if (typeof loaded === 'function' || typeof loaded === 'string') {
+            level.route.component = loaded as Constructor | string;
+          } else if (typeof loaded === 'object' && 'default' in (loaded as Record<string, unknown>)) {
+            level.route.component = (loaded as { default: Constructor | string }).default;
+          }
+        }
       }
       if (level.route.resolve) {
         const resolvedData: Record<string, unknown> = {};
@@ -166,12 +216,23 @@ export class RouterService {
           }));
           subMeta.routes = [];
           registerModule(ModOrWrapper);
-          this.routes.push(...prefixedRoutes);
+          const lazyIdx = this.routes.indexOf(lazyLevel.route);
+          if (lazyIdx !== -1) {
+            this.routes.splice(lazyIdx, 1, ...prefixedRoutes);
+          } else {
+            this.routes.push(...prefixedRoutes);
+          }
           lazyLevel.route.loadModule = undefined;
-          await this.resolveLocation();
+          await this.resolveLocation(options);
           return;
         }
       }
+    }
+
+    if (historyMode === 'push' && options?.targetUrl) {
+      window.history.pushState({}, '', options.targetUrl);
+    } else if (historyMode === 'replace' && options?.targetUrl) {
+      window.history.replaceState({}, '', options.targetUrl);
     }
 
     this.current = snapshot;
@@ -240,6 +301,18 @@ export class RouterService {
     return wildcard ? [{ route: wildcard, params: {} }] : null;
   }
 
+  private assignRouteProps(el: Element, values: Record<string, unknown>) {
+    const proto = Object.getPrototypeOf(el);
+    const target = el as unknown as Record<string, unknown>;
+    for (const [key, val] of Object.entries(values)) {
+      if (PROTECTED_ELEMENT_PROPS.has(key)) {
+        const desc = Object.getOwnPropertyDescriptor(proto, key);
+        if (!desc?.set) continue;
+      }
+      target[key] = val;
+    }
+  }
+
   private renderOutlet(outlet: RouterOutlet) {
     const level = this.activeChain[outlet.depth];
     const comp = level?.route.component;
@@ -251,16 +324,17 @@ export class RouterService {
       return;
     }
 
+    const routeProps = { ...(this.current.data || {}), ...this.current.params };
+
     if (outlet.currentTag === tag && outlet.firstElementChild) {
-      Object.assign(outlet.firstElementChild, this.current.params);
+      this.assignRouteProps(outlet.firstElementChild, routeProps);
       return;
     }
 
     const el = document.createElement(tag);
-    Object.assign(el, this.current.params);
+    this.assignRouteProps(el, routeProps);
     outlet.innerHTML = '';
     outlet.appendChild(el);
     outlet.currentTag = tag;
   }
 }
-

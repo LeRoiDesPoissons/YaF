@@ -14,12 +14,22 @@ export function __reconcileList<T>(
     pools.set(poolId, pool as Map<unknown, KeyedPoolEntry>);
   }
 
-  const keys = items.map(keyFn);
-  const nextKeys = new Set(keys);
+  const rawKeys = items.map(keyFn);
+  const seenCounts = new Map<unknown, number>();
+  let hasDuplicates = false;
+  const keys = rawKeys.map(rawKey => {
+    const count = seenCounts.get(rawKey) ?? 0;
+    seenCounts.set(rawKey, count + 1);
+    if (count === 0) return rawKey;
+    hasDuplicates = true;
+    return `__dup_${String(rawKey)}_${count}`;
+  });
 
-  if (nextKeys.size !== keys.length) {
+  if (hasDuplicates) {
     console.warn(`[yaf/for] Duplicate key detected in *for loop (${poolId}). Ensure trackBy returns unique keys.`);
   }
+
+  const nextKeys = new Set(keys);
 
   for (const [key, entry] of pool.entries()) {
     if (!nextKeys.has(key)) {

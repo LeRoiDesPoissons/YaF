@@ -1,9 +1,16 @@
 import { Router } from "./router";
 
-
 export class RouterLink extends HTMLElement {
   static get observedAttributes() { return ['to']; }
   private anchor: HTMLAnchorElement;
+  private handleClick = (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    e.preventDefault();
+    const to = this.getAttribute('to');
+    if (to) Router.navigate(to);
+  };
 
   constructor() {
     super();
@@ -20,15 +27,12 @@ export class RouterLink extends HTMLElement {
 
   public connectedCallback() {
     this.updateHref();
-    this.anchor.addEventListener('click', (e) => {
-      e.preventDefault();
-      const to = this.getAttribute('to');
-      if (to) Router.navigate(to);
-    });
+    this.anchor.addEventListener('click', this.handleClick);
     Router.registerLink(this);
   }
 
   public disconnectedCallback() {
+    this.anchor.removeEventListener('click', this.handleClick);
     Router.unregisterLink(this);
   }
 
@@ -38,9 +42,11 @@ export class RouterLink extends HTMLElement {
   }
 
   public syncActive(currentPath: string) {
-    const target = (this.getAttribute('to') || '').split('?')[0];
-    const isExact = target === currentPath;
-    const isPrefix = target !== '/' && currentPath.startsWith(target + '/');
+    const rawTarget = (this.getAttribute('to') || '').split('?')[0];
+    const target = rawTarget.length > 1 ? rawTarget.replace(/\/$/, '') : rawTarget;
+    const normalizedCurrent = currentPath.length > 1 ? currentPath.replace(/\/$/, '') : currentPath;
+    const isExact = target === normalizedCurrent;
+    const isPrefix = target !== '/' && target !== '' && normalizedCurrent.startsWith(target + '/');
     this.anchor.classList.toggle('active', isExact || isPrefix);
   }
 

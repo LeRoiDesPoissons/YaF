@@ -9,6 +9,6 @@ export function __hmrUpdate(selector: string, newMount: () => void, newUpdate: (
     instance.__keyedPools.clear();
     instance.__root.innerHTML = '';
     instance.__mount();
-    instance.__update();
+    instance.__runUpdateCycle();
   });
 }

@@ -5,6 +5,10 @@ import { ModuleConstructor, ModuleImport } from "../types";
 
 const registeredModules = new Set<Constructor>();
 
+export function resetRegisteredModules(): void {
+  registeredModules.clear();
+}
+
 export function registerModule(modOrWrapper: ModuleImport, inheritedBasePath = '') {
   const isWrapper = typeof modOrWrapper === 'object' && 'ngModule' in modOrWrapper;
   const moduleClass = isWrapper ? modOrWrapper.ngModule : modOrWrapper;
@@ -24,6 +28,9 @@ export function registerModule(modOrWrapper: ModuleImport, inheritedBasePath = '
 
   meta.providers?.forEach(provider => {
     Injector.registerProvider(provider);
+  });
+
+  meta.providers?.forEach(provider => {
     if (typeof provider === 'function') {
       Injector.resolve(provider);
     }

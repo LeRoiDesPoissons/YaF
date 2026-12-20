@@ -1,4 +1,5 @@
-import { Injector, Module, registerModule } from "../core";
+import { Injector, Module, Provider, registerModule, resetRegisteredModules } from "../core";
+import { Router } from "../router";
 import { ComponentFixture } from "./helpers";
 import { TestingModuleConfig } from "./types";
 import { ComponentConstructor, Constructor } from "../core/types";
@@ -9,9 +10,9 @@ export class TestHarnessService {
   configureTestingModule(config: TestingModuleConfig) {
     this.reset();
 
-    const standardProviders: Constructor[] = [];
+    const standardProviders: Provider[] = [];
     for (const provider of config.providers || []) {
-      if (typeof provider === 'object' && 'provide' in provider) {
+      if (typeof provider === 'object' && 'provide' in provider && 'useValue' in provider) {
         Injector.override(provider.provide, provider.useValue);
       } else {
         standardProviders.push(provider);
@@ -44,5 +45,7 @@ export class TestHarnessService {
     this.fixtures.forEach(f => f.destroy());
     this.fixtures = [];
     Injector.clear();
+    resetRegisteredModules();
+    Router.reset();
   }
 }

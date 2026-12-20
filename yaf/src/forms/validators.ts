@@ -1,18 +1,22 @@
 import { ValidationErrors, ValidatorFn } from "./types";
 
+function isEmpty(value: unknown): boolean {
+  return value === null || value === undefined || value === '';
+}
+
 export const Validators = {
   required(value: unknown): ValidationErrors {
-    const isEmpty =
+    const empty =
       value === null ||
       value === undefined ||
       (typeof value === 'string' && value.trim() === '') ||
       (Array.isArray(value) && value.length === 0);
-    return isEmpty ? { required: true } : null;
+    return empty ? { required: true } : null;
   },
 
   minLength(min: number): ValidatorFn {
     return (value: unknown) => {
-      if (!value) return null;
+      if (isEmpty(value)) return null;
       return String(value).length < min
         ? { minLength: { requiredLength: min, actualLength: String(value).length } }
         : null;
@@ -21,7 +25,7 @@ export const Validators = {
 
   maxLength(max: number): ValidatorFn {
     return (value: unknown) => {
-      if (!value) return null;
+      if (isEmpty(value)) return null;
       return String(value).length > max
         ? { maxLength: { requiredLength: max, actualLength: String(value).length } }
         : null;
@@ -30,13 +34,13 @@ export const Validators = {
 
   pattern(regex: RegExp): ValidatorFn {
     return (value: unknown) => {
-      if (!value) return null;
+      if (isEmpty(value)) return null;
       return regex.test(String(value)) ? null : { pattern: { requiredPattern: regex.toString() } };
     };
   },
 
   email(value: unknown): ValidationErrors {
-    if (!value) return null;
+    if (isEmpty(value)) return null;
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value)) ? null : { email: true };
   }
 };

@@ -70,16 +70,12 @@ Sub-package	Purpose
   - `Router.subscribe()` reactive route snapshots
   - Lazy loading (`loadModule`, `loadComponent`)
 #### yaf/store
-  - Redux-style Store
-  - CreateStore
-  - EffectMiddleware
-  - CreateEffectAction
-  - And store.connect(this) for automatic component updates
+  - Redux-style `Store`, `createStore`, `effectActionMiddleware`, `createEffectAction`
+  - `store.connect(this)` for automatic batched component updates
 #### yaf/http
-  - Injectable HttpClient with typed get/post/put/patch/delete methods
-  - Request/response interceptors
-  - Exponential-backoff retries
-  - And hierarchical CacheKey array caching
+  - Injectable `HttpClient` with typed `get`/`post`/`put`/`patch`/`delete` methods
+  - Request/response interceptors, `Blob`/`URLSearchParams`/`FormData` body support, and `+json` / empty-body handling
+  - Exponential-backoff retries and bounded hierarchical `CacheKey` caching with race-safe invalidation
 #### yaf/vite
   - Build-time AST transformer & smart expression compiler
   - `ts-morph` control-flow template type-checker (toggleable via `YafPlugin({ typecheck: false })`)
@@ -107,25 +103,28 @@ Components pair a TypeScript class with external .html and .scss files scoped au
 
 #### Template Syntax
 
-- Text Interpolation: `{{ username }}` or expressions like `{{ items.length > 0 ? items.length : 'None' }}`
+- Text Interpolation: `{{ username }}`, multiline expressions, or comparisons like `{{ items.length > 0 ? items.length : 'None' }}` (with HTML entity decoding)
 - Pipes: `{{ title | uppercase }}`, `{{ price | currency:'EUR' }}`, or custom `@Pipe({ name: 'myPipe' })`
-- Event Binding: `@click="notifyParent"` or `@selectUser="onSelect($event)"`
-- Property Binding: `[username]="currentUser.name"`
+- Event Binding: `@click="notifyParent"`, `@click="count++"`, `@click="() => save()"`, or `@selectUser="onSelect($event)"`
+- Property & Attribute Binding: `[username]="currentUser.name"` and `[attr.aria-label]="label"`
 - Two-Way Binding: `[(value)]="draftText"` or `[(checked)]="isDone"`
-- Reactive Form Binding: `[formControl]="form.controls.title"`
-- Class & Style Bindings: `[class.active]="isSelected"` and `[style.color]="statusColor"`
+- Reactive Form Binding: `[formControl]="form.controls.title"` (syncs both DOM events and programmatic `setValue()`/`reset()`/`markAllAsTouched()`)
+- Class & Style Bindings: `[class.active]="isSelected"`, `[style.color]="statusColor"`, and kebab-case `[style.background-color]="bg"`
+- Inline SVG: `<svg>` and child SVG elements are created with the SVG namespace automatically
 - Host Bindings & Listeners: `@Reflect('class.active')`, `@Reflect('attr.disabled')`, `@On('click')`
 - Conditionals: `*if="!isLoading && user"` with optional adjacent `*else` sibling
-- Keyed Loops: `*for="item of items; index as i; trackBy: item.id"`
+- Keyed & Nested Loops: `*for="item of items; index as i; trackBy: item.id"` (per-row isolated pools for nested `*for`)
 
-### 2. Reactivity & Dependency Injection (yaf/core)
+### 2. Reactivity, Lifecycle & Dependency Injection (yaf/core)
 
-Alongside Proxy reactivity on component properties, you can use fine-grained refs and async resources:
+Alongside Proxy reactivity on component properties, you can use fine-grained refs and async resources with automatic dependency cleanup when effects dispose, branches switch, or components unmount:
 ```typescript
 const count = ref(0);
 const doubled = derived(() => count() * 2);
 const users = resource((signal) => http.get<User[]>('/users', { signal }));
 ```
+
+Component lifecycle runs `onChanges()` before `onMount()`, cleans up subscriptions on `onUnmount()`, and re-runs `onMount()` if re-attached (for example when toggling `*if`).
 
 Register custom tokens and providers in `@Module({ providers: [...] })` or child injectors:
 ```typescript
@@ -155,19 +154,19 @@ const routes = [
 ];
 ```
 
-### 3. Global Redux Store (yaf/store)
+### 4. Global Redux Store (yaf/store)
 
 ```typescript
 @Injectable()
 export class AppStore extends Store<AppState, AppAction> {
   constructor() {
-    super(appReducer, initialState, [thunkMiddleware]);
+    super(appReducer, initialState, [effectActionMiddleware]);
   }
 }
 ```
 Call `this.store.connect(this)` inside `onMount()` to automatically schedule batched DOM updates whenever state changes.
 
-### 4. HTTP Client (yaf/http)
+### 5. HTTP Client (yaf/http)
 
 ```typescript
 const tasks = await this.http.get<Task[]>('/todos', {
@@ -181,7 +180,7 @@ const tasks = await this.http.get<Task[]>('/todos', {
 this.http.invalidateCache(['tasks', 'list']);
 ```
 
-### 5. Reactive Forms (yaf/forms)
+### 6. Reactive Forms (yaf/forms)
 
 ```typescript
 form = new Form({
@@ -190,7 +189,9 @@ form = new Form({
 });
 ```
 
-### 6. Component Unit Testing (yaf/testing)
+### 7. Component Unit Testing (yaf/testing)
+
+`TestHarness.configureTestingModule()` supports full `Provider` definitions (`useValue`, `useClass`, `useFactory`, and `InjectionToken`) and automatically resets `Injector`, registered modules, and `Router` state between tests:
 
 ```typescript
 describe('TaskCardComponent', () => {
@@ -210,7 +211,7 @@ describe('TaskCardComponent', () => {
 });
 ```
 
-### 7. Devtools & Runtime Diagnostics (yaf/core)
+### 8. Devtools & Runtime Diagnostics (yaf/core)
 
 When an app bootstraps via `bootstrapModule()`, YAF attaches `window.__YAF__` for inspecting live state in the browser console:
 - `window.__YAF__.components()` — inspect all mounted component instances and their reactive state

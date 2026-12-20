@@ -11,10 +11,12 @@ interface CacheEntry {
 interface InFlightEntry {
   segments: string[];
   promise: Promise<unknown>;
+  invalidated: boolean;
 }
 
 const DEFAULT_RETRY_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 const DEFAULT_CACHE_TTL_MS = 60_000;
+const MAX_CACHE_ENTRIES = 500;
 
 @Injectable()
 export class HttpClient {
@@ -50,8 +52,11 @@ export class HttpClient {
       for (const key of this.cache.keys()) {
         if (matcher.test(key)) this.cache.delete(key);
       }
-      for (const key of this.inFlight.keys()) {
-        if (matcher.test(key)) this.inFlight.delete(key);
+      for (const [key, entry] of this.inFlight.entries()) {
+        if (matcher.test(key)) {
+          entry.invalidated = true;
+          this.inFlight.delete(key);
+        }
       }
       return;
     }
@@ -67,6 +72,7 @@ export class HttpClient {
 
     for (const [serializedKey, entry] of this.inFlight.entries()) {
       if (this.matchesSegments(entry.segments, targetSegments, isArrayPrefix)) {
+        entry.invalidated = true;
         this.inFlight.delete(serializedKey);
       }
     }
@@ -74,6 +80,9 @@ export class HttpClient {
 
   public clearCache(): void {
     this.cache.clear();
+    for (const entry of this.inFlight.values()) {
+      entry.invalidated = true;
+    }
     this.inFlight.clear();
   }
 
@@ -111,35 +120,61 @@ export class HttpClient {
         this.cache.delete(serializedKey);
       }
 
-      const existingFlight = this.inFlight.get(serializedKey);
-      if (existingFlight) {
-        return existingFlight.promise as Promise<T>;
+      if (!initialConfig.signal) {
+        const existingFlight = this.inFlight.get(serializedKey);
+        if (existingFlight) {
+          return existingFlight.promise as Promise<T>;
+        }
       }
     }
 
+    const flightEntry: InFlightEntry | null =
+      serializedKey && segments
+        ? { segments, promise: Promise.resolve(), invalidated: false }
+        : null;
+
     const executePromise = this.executeWithRetry<T>(initialConfig).then(data => {
-      if (serializedKey && segments) {
+      if (serializedKey && segments && flightEntry && !flightEntry.invalidated) {
         const ttl = initialConfig.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
-        this.cache.set(serializedKey, {
-          segments,
-          data,
-          expiresAt: Date.now() + ttl
-        });
+        if (ttl > 0) {
+          this.setCacheEntry(serializedKey, {
+            segments,
+            data,
+            expiresAt: Date.now() + ttl
+          });
+        }
       }
       return data;
     });
 
-    if (serializedKey && segments) {
-      this.inFlight.set(serializedKey, { segments, promise: executePromise });
+    if (serializedKey && flightEntry && !initialConfig.signal) {
+      flightEntry.promise = executePromise;
+      this.inFlight.set(serializedKey, flightEntry);
       executePromise.finally(() => {
-        this.inFlight.delete(serializedKey);
+        if (this.inFlight.get(serializedKey) === flightEntry) {
+          this.inFlight.delete(serializedKey);
+        }
       });
     }
 
     return executePromise;
   }
 
-    private normalizeKeySegments(key: CacheKey): string[] {
+  private setCacheEntry(key: string, entry: CacheEntry) {
+    if (this.cache.size >= MAX_CACHE_ENTRIES) {
+      const now = Date.now();
+      for (const [k, v] of this.cache.entries()) {
+        if (v.expiresAt <= now) this.cache.delete(k);
+      }
+      if (this.cache.size >= MAX_CACHE_ENTRIES) {
+        const oldestKey = this.cache.keys().next().value;
+        if (oldestKey !== undefined) this.cache.delete(oldestKey);
+      }
+    }
+    this.cache.set(key, entry);
+  }
+
+  private normalizeKeySegments(key: CacheKey): string[] {
     if (Array.isArray(key)) {
       return key.map(part => String(part ?? ''));
     }
@@ -193,7 +228,6 @@ export class HttpClient {
   }
 
   private shouldRetry(err: unknown, policy: RetryConfig): boolean {
-
     if (err instanceof DOMException && err.name === 'AbortError') {
       return false;
     }
@@ -205,7 +239,7 @@ export class HttpClient {
       return allowedStatuses.has(err.status);
     }
 
-    return true;
+    return err instanceof TypeError;
   }
 
   private sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -226,6 +260,16 @@ export class HttpClient {
     });
   }
 
+  private isNativeBodyInit(body: unknown): body is BodyInit {
+    if (typeof body === 'string') return true;
+    if (typeof FormData !== 'undefined' && body instanceof FormData) return true;
+    if (typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams) return true;
+    if (typeof Blob !== 'undefined' && body instanceof Blob) return true;
+    if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return true;
+    if (typeof ReadableStream !== 'undefined' && body instanceof ReadableStream) return true;
+    return false;
+  }
+
   private async executeSingleAttempt<T>(initialConfig: HttpRequestConfig): Promise<T> {
     let config: HttpRequestConfig = {
       ...initialConfig,
@@ -241,10 +285,13 @@ export class HttpClient {
 
     let serializedBody: BodyInit | undefined;
     if (config.body !== undefined && config.body !== null) {
-      if (config.body instanceof FormData || typeof config.body === 'string') {
+      if (this.isNativeBodyInit(config.body)) {
         serializedBody = config.body;
       } else {
-        headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+        const hasContentType = Object.keys(headers).some(k => k.toLowerCase() === 'content-type');
+        if (!hasContentType) {
+          headers['Content-Type'] = 'application/json';
+        }
         serializedBody = JSON.stringify(config.body);
       }
     }
@@ -275,14 +322,14 @@ export class HttpClient {
         response = await interceptor(response);
       }
 
-      if (response.status === 204) {
+      if (response.status === 204 || response.status === 205) {
         return undefined as T;
       }
 
-      const contentType = response.headers.get('content-type') || '';
-      const data = contentType.includes('application/json')
-        ? await response.json()
-        : await response.text();
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      const isJson = contentType.includes('application/json') || contentType.includes('+json');
+      const rawText = await response.text();
+      const data = isJson ? (rawText ? JSON.parse(rawText) : undefined) : rawText;
 
       if (!response.ok) {
         throw new HttpError(response.status, response.statusText, data, fullUrl);

@@ -12,10 +12,13 @@ export class DIContainer {
   public registerProvider(provider: Provider): void {
     if (typeof provider === 'function') {
       this.providers.set(provider, provider);
+      this.instances.delete(provider);
     } else {
       this.providers.set(provider.provide, provider);
       if ('useValue' in provider) {
         this.instances.set(provider.provide, provider.useValue);
+      } else {
+        this.instances.delete(provider.provide);
       }
     }
   }

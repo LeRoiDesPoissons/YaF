@@ -14,7 +14,11 @@ function flushQueue() {
       const batch = Array.from(updateQueue);
       updateQueue.clear();
       for (const update of batch) {
-        update();
+        try {
+          update();
+        } catch (err) {
+          console.error('[yaf/scheduler] Error during component update:', err);
+        }
       }
     }
   } finally {

@@ -5,20 +5,85 @@ const VOID_TAGS = new Set([
   'link', 'meta', 'param', 'source', 'track', 'wbr'
 ]);
 
-function getLineCol(src: string, index: number): { line: number; column: number } {
-  let line = 1;
-  let lastNewline = -1;
-  for (let k = 0; k < index; k++) {
-    if (src[k] === '\n') {
-      line++;
-      lastNewline = k;
+const ENTITY_MAP: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: '\u00A0'
+};
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (match, entity: string) => {
+    if (entity.startsWith('#x') || entity.startsWith('#X')) {
+      const code = parseInt(entity.slice(2), 16);
+      return Number.isNaN(code) ? match : String.fromCodePoint(code);
     }
+    if (entity.startsWith('#')) {
+      const code = parseInt(entity.slice(1), 10);
+      return Number.isNaN(code) ? match : String.fromCodePoint(code);
+    }
+    return ENTITY_MAP[entity] ?? match;
+  });
+}
+
+function buildLineOffsets(src: string): number[] {
+  const offsets = [0];
+  for (let k = 0; k < src.length; k++) {
+    if (src[k] === '\n') offsets.push(k + 1);
   }
-  return { line, column: index - lastNewline };
+  return offsets;
+}
+
+function getLineCol(offsets: number[], index: number): { line: number; column: number } {
+  let lo = 0;
+  let hi = offsets.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (offsets[mid] <= index) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  const lineIdx = Math.max(0, hi);
+  return { line: lineIdx + 1, column: index - offsets[lineIdx] + 1 };
+}
+
+function findNextTagStart(src: string, start: number): number {
+  const len = src.length;
+  let i = start;
+  while (i < len) {
+    if (src[i] === '{' && src[i + 1] === '{') {
+      i += 2;
+      let quote: string | null = null;
+      while (i < len) {
+        const ch = src[i];
+        if (quote) {
+          if (ch === quote && src[i - 1] !== '\\') quote = null;
+          i++;
+          continue;
+        }
+        if (ch === '"' || ch === "'" || ch === '`') {
+          quote = ch;
+          i++;
+          continue;
+        }
+        if (ch === '}' && src[i + 1] === '}') {
+          i += 2;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (src[i] === '<') return i;
+    i++;
+  }
+  return len;
 }
 
 export function parseTemplateHTML(html: string): ParsedNode[] {
   const cleaned = html.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '));
+  const lineOffsets = buildLineOffsets(cleaned);
   const root: ParsedElement = {
     type: 'element',
     tagName: 'root',
@@ -32,11 +97,11 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
 
   while (i < len) {
     if (cleaned[i] !== '<') {
-      const nextTag = cleaned.indexOf('<', i);
-      const end = nextTag === -1 ? len : nextTag;
-      const text = cleaned.slice(i, end);
-      if (text.trim()) {
-        const loc = getLineCol(cleaned, i);
+      const end = findNextTagStart(cleaned, i);
+      const rawText = cleaned.slice(i, end);
+      if (rawText.trim()) {
+        const loc = getLineCol(lineOffsets, i);
+        const text = rawText.includes('{{') ? rawText : decodeEntities(rawText);
         stack[stack.length - 1].children.push({ type: 'text', text, ...loc });
       }
       i = end;
@@ -46,7 +111,13 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
     if (cleaned[i + 1] === '/') {
       const closeEnd = cleaned.indexOf('>', i + 2);
       if (closeEnd === -1) break;
-      if (stack.length > 1) stack.pop();
+      const closeName = cleaned.slice(i + 2, closeEnd).trim().toLowerCase();
+      for (let s = stack.length - 1; s >= 1; s--) {
+        if (stack[s].tagName.toLowerCase() === closeName) {
+          stack.length = s;
+          break;
+        }
+      }
       i = closeEnd + 1;
       continue;
     }
@@ -54,10 +125,12 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
     const tagStart = i;
     let j = i + 1;
     while (j < len && /[a-zA-Z0-9-]/.test(cleaned[j])) j++;
-    const tagName = cleaned.slice(i + 1, j).toLowerCase();
+    const rawTagName = cleaned.slice(i + 1, j);
+    const inSvg = stack.some(el => el.tagName.toLowerCase() === 'svg');
+    const tagName = inSvg ? rawTagName : rawTagName.toLowerCase();
 
     if (!tagName) {
-      const loc = getLineCol(cleaned, i);
+      const loc = getLineCol(lineOffsets, i);
       stack[stack.length - 1].children.push({ type: 'text', text: '<', ...loc });
       i++;
       continue;
@@ -79,10 +152,19 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
         j += 2;
         break;
       }
+      if (cleaned[j] === '/') {
+        j++;
+        continue;
+      }
 
       const nameStart = j;
       while (j < len && !/[\s=/>]/.test(cleaned[j])) j++;
       const attrName = cleaned.slice(nameStart, j);
+
+      if (!attrName) {
+        j++;
+        continue;
+      }
 
       while (j < len && /\s/.test(cleaned[j])) j++;
       let attrVal = '';
@@ -103,12 +185,10 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
         }
       }
 
-      if (attrName) {
-        attrs.set(attrName, attrVal);
-      }
+      attrs.set(attrName, attrVal);
     }
 
-    const loc = getLineCol(cleaned, tagStart);
+    const loc = getLineCol(lineOffsets, tagStart);
     const el: ParsedElement = {
       type: 'element',
       tagName,
@@ -119,7 +199,7 @@ export function parseTemplateHTML(html: string): ParsedNode[] {
 
     stack[stack.length - 1].children.push(el);
 
-    if (!isSelfClosing && !VOID_TAGS.has(el.tagName)) {
+    if (!isSelfClosing && !VOID_TAGS.has(el.tagName.toLowerCase())) {
       stack.push(el);
     }
 

@@ -1,15 +1,12 @@
-import { reactiveContext } from "./reactive-context";
+import { Subscriber, trackSubscriber } from "./reactive-context";
 import { Ref } from "./types";
 
 export function ref<T>(initialValue: T): Ref<T> {
   let value = initialValue;
-  const subscribers = new Set<() => void>();
+  const subscribers = new Set<Subscriber>();
 
   const read = (() => {
-    const active = reactiveContext.current;
-    if (active) {
-      subscribers.add(active);
-    }
+    trackSubscriber(subscribers);
     return value;
   }) as Ref<T>;
 

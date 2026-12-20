@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { fileURLToPath } from 'url';
+import path from 'path';
 import { runCheck } from './run-check';
 import { runGenerate } from './run-generate';
 import { runNew } from './run-new';
@@ -41,4 +43,11 @@ Flags:
   }
 }
 
-runCli();
+const isDirectRun =
+  typeof process !== 'undefined' &&
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isDirectRun) {
+  runCli();
+}
